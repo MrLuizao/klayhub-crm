@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import Stripe from 'stripe';
 
+import { confirmBookingPaid } from '../../utils/court-booking';
 import { db, toAdSelfServeConfig } from '../../utils/db';
 import { geocodeAddress } from '../../utils/geo';
 import { useAdmin } from '../../utils/firebase-admin';
@@ -260,6 +261,25 @@ export default defineEventHandler(async (event) => {
         });
         return { received: true };
       }
+      /// Anticipo de reserva de cancha.
+      const bookingId = intent.metadata?.booking_id;
+      if (bookingId) {
+        let chargeId: string | null = null;
+        let receiptUrl: string | null = null;
+        if (typeof intent.latest_charge === 'string') {
+          chargeId = intent.latest_charge;
+          receiptUrl =
+            (await stripe.charges.retrieve(chargeId)).receipt_url ?? null;
+        }
+        await confirmBookingPaid({
+          bookingId,
+          paymentIntentId: intent.id,
+          amountCentavos: intent.amount_received,
+          chargeId,
+          receiptUrl,
+        });
+        return { received: true };
+      }
       const memberId = intent.metadata?.member_id;
       const planId = intent.metadata?.plan_id;
       if (!memberId || !planId) {
@@ -285,6 +305,9 @@ export default defineEventHandler(async (event) => {
       });
     } else if (stripeEvent.type === 'payment_intent.payment_failed') {
       const intent = stripeEvent.data.object as Stripe.PaymentIntent;
+      /// Pago fallido de una reserva: se conserva la retención hasta que
+      /// expire para que el cliente pueda reintentar con otra tarjeta.
+      if (intent.metadata?.booking_id) return { received: true };
       await db().collection('payments').add({
         member_id: intent.metadata?.member_id ?? '',
         member_name: '',

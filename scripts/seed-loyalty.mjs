@@ -32,7 +32,7 @@ const rewards = [
   { id: 'guest-pass', name: 'Pase de invitado', desc: 'Un día gratis para un acompañante', cost: 100, icon: 'users' },
   { id: 'pt-session', name: 'Sesión con entrenador', desc: '30 minutos de sesión personalizada', cost: 200, icon: 'dumbbell' },
   { id: 'week-free', name: 'Semana gratis', desc: '7 días de extensión en tu membresía', cost: 350, icon: 'calendar' },
-  { id: 'merch', name: 'Kit merch RIR-HUB', desc: 'Playera + shaker de la marca del gym', cost: 500, icon: 'shirt' },
+  { id: 'merch', name: 'Kit merch KLAY', desc: 'Playera + shaker de la marca del gym', cost: 500, icon: 'shirt' },
 ];
 for (const r of rewards) {
   await db.collection('rewards').doc(r.id).set({

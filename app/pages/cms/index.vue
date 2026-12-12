@@ -92,7 +92,7 @@ const deliveryRate = computed<number | null>(() => {
   return Math.round((sentCount.value / attempted) * 100);
 });
 
-/// Paginación de las dos tablas — mismo patrón que /socios.
+/// Paginación de las dos tablas — mismo patrón que /clientes.
 const pushPage = ref(1);
 const couponPage = ref(1);
 const pageSize = 8;

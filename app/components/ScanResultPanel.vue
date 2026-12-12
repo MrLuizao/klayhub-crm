@@ -19,6 +19,8 @@ const DENIED_LABELS: Record<string, string> = {
   MEMBER_NOT_FOUND: 'Socio no registrado',
   MEMBERSHIP_EXPIRED: 'Membresía vencida — pasar a caja',
   PLAN_BRANCH_RESTRICTED: 'Su plan no cubre esta sede',
+  NO_ACTIVE_BOOKING: 'Sin reserva confirmada vigente en esta sede',
+  BRANCH_CLOSED: 'La sede está cerrada',
   PARTNER_TOKEN_INVALID: 'Token de agregador inválido o expirado',
   ALREADY_CHECKED_IN: 'Ya registró entrada',
   BRANCH_FULL: 'Aforo completo en esta sede',
@@ -68,31 +70,6 @@ const messageBoxClass = computed(() => {
     default:
       return '';
   }
-});
-
-const membershipMeta = computed(() => {
-  const until = props.result?.member?.membershipUntil;
-  if (!until) return null;
-  const dayMs = 86_400_000;
-  const days = Math.ceil((until - Date.now()) / dayMs);
-  const date = new Date(until).toLocaleDateString('es-MX', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-  if (days > 0) {
-    return {
-      date,
-      label: `Vence el ${date} · en ${days} día${days === 1 ? '' : 's'}`,
-      expired: false,
-    };
-  }
-  const ago = Math.abs(days);
-  return {
-    date,
-    label: `Venció el ${date} · hace ${ago} día${ago === 1 ? '' : 's'}`,
-    expired: true,
-  };
 });
 
 const subtitle = computed(() => {
@@ -161,7 +138,7 @@ const subtitle = computed(() => {
               v-if="result.member.id"
               type="button"
               class="block max-w-full cursor-pointer truncate text-left text-2xl font-black tracking-tight text-text-primary transition hover:text-accent hover:underline"
-              @click="navigateTo(`/socios/${result.member!.id}`)"
+              @click="navigateTo(`/clientes/${result.member!.id}`)"
             >
               {{ result.member.name }}
             </button>
@@ -175,40 +152,9 @@ const subtitle = computed(() => {
               <template v-if="result.member.memberNumber">
                 Nº {{ result.member.memberNumber }}
               </template>
-              <span class="flex items-center gap-1">
-                <span
-                  class="h-1.5 w-1.5 rounded-full"
-                  :class="
-                    result.member.membershipStatus === 'ACTIVE'
-                      ? 'bg-emerald-400'
-                      : 'bg-red-400'
-                  "
-                />
-                <span
-                  class="font-sans text-[10px] font-bold uppercase tracking-widest"
-                  :class="
-                    result.member.membershipStatus === 'ACTIVE'
-                      ? 'text-emerald-400'
-                      : 'text-red-400'
-                  "
-                >
-                  {{
-                    result.member.membershipStatus === 'ACTIVE'
-                      ? 'Activa'
-                      : 'Vencida'
-                  }}
-                </span>
-              </span>
             </p>
-            <p class="mt-1.5 text-base font-black text-text-primary">
-              {{ result.member.membershipType }}
-            </p>
-            <p
-              v-if="membershipMeta"
-              class="mt-0.5 text-xs font-bold"
-              :class="membershipMeta.expired ? 'text-red-400' : 'text-text-muted'"
-            >
-              {{ membershipMeta.label }}
+            <p class="mt-1.5 text-xs font-bold text-text-muted">
+              Acceso sujeto a reserva confirmada en esta sede
             </p>
           </template>
           <template v-else>
@@ -237,7 +183,7 @@ const subtitle = computed(() => {
         v-if="result.member?.id"
         type="button"
         class="mt-10 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-[11px] font-black uppercase tracking-widest text-base transition hover:opacity-90"
-        @click="navigateTo(`/socios/${result.member!.id}`)"
+        @click="navigateTo(`/clientes/${result.member!.id}`)"
       >
         <CreditCard class="h-3.5 w-3.5" />
         Registrar pago

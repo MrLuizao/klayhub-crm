@@ -848,3 +848,62 @@ export interface BusinessFeatures {
     plan: 'basic' | 'premium' | 'enterprise';
   };
 }
+
+/// ── Canchas de padel (reservas por slot) ──────────────────────────────
+
+export type DayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+
+export interface CourtBlock {
+  date: string; // YYYY-MM-DD
+  from: string; // HH:MM
+  to: string; // HH:MM
+  reason: string;
+}
+
+export interface Court {
+  id: string;
+  branchId: string;
+  name: string;
+  type: 'indoor' | 'outdoor';
+  surface: string;
+  capacity: number;
+  pricePerHour: number;
+  /// null = usa la duración de slot del club.
+  slotMinutes: number | null;
+  active: boolean;
+  description: string;
+  photoUrl: string;
+  blocks: CourtBlock[];
+}
+
+export interface CourtSlot {
+  time: string;
+  endTime: string;
+  minutes: number;
+  price: number;
+  deposit: number;
+  available: boolean;
+  reason?: 'booked' | 'blocked' | 'past';
+}
+
+export interface ClubConfig {
+  openHours: Record<DayKey, { open: string; close: string } | null>;
+  slotMinutes: number;
+  cancellationHours: number;
+  bookingWindowDays: number;
+  depositPercent: number;
+  holdMinutes: number;
+}
+
+export interface CourtBookingRow {
+  id: string;
+  date: string;
+  time: string;
+  minutes: number;
+  userId: string;
+  memberName: string;
+  status: 'confirmed' | 'pending_payment';
+  price: number;
+  deposit: number;
+  balance: number;
+}

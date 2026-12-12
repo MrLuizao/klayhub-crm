@@ -781,7 +781,7 @@ async function runToggleDuty(): Promise<void> {
                 <button
                   type="button"
                   class="block max-w-full cursor-pointer truncate text-sm font-black text-text-primary transition hover:text-accent hover:underline"
-                  @click="navigateTo(`/clases/${gymClass.id}`)"
+                  @click="navigateTo(`/canchas/${gymClass.id}`)"
                 >
                   {{ gymClass.name }}
                 </button>

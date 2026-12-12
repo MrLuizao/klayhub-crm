@@ -27,7 +27,7 @@ const { isAuthenticated } = useAuth();
               Aviso de privacidad
             </h1>
             <p class="text-[10px] font-bold uppercase tracking-widest text-text-dim">
-              RIR-HUB · Plataforma para gimnasios
+              KLAY HUB · Plataforma para gimnasios
             </p>
           </div>
         </div>
@@ -47,13 +47,13 @@ const { isAuthenticated } = useAuth();
             <h2 class="mb-2 text-sm font-black text-text-primary">1. Identidad y domicilio del responsable</h2>
             <p>
               <strong class="text-text-primary">[RAZÓN SOCIAL O NOMBRE DE LA PERSONA FÍSICA]</strong>
-              (en adelante "RIR-HUB"), con domicilio en
+              (en adelante "KLAY HUB"), con domicilio en
               <strong class="text-text-primary">[DIRECCIÓN FISCAL COMPLETA, Ciudad, C.P., México]</strong>,
               es responsable del tratamiento de tus datos personales.
             </p>
             <p class="mt-2">
               Contacto para temas de datos personales:
-              <strong class="text-text-primary">rirhubcontact@gmail.com</strong>
+              <strong class="text-text-primary">contacto@klay.club</strong>
             </p>
           </section>
 
@@ -73,7 +73,7 @@ const { isAuthenticated } = useAuth();
             <p class="mt-3 font-bold text-text-primary">c) Datos de socios de gimnasios (procesados como encargado)</p>
             <p class="mt-1">
               Los datos de los socios finales de cada gimnasio (asistencias,
-              membresías, reservas, pagos) son tratados por RIR-HUB
+              membresías, reservas, pagos) son tratados por KLAY HUB
               <strong class="text-text-primary">en calidad de encargado</strong>, por cuenta
               y bajo instrucciones del gimnasio correspondiente, quien actúa como
               responsable frente a sus socios. Este aviso complementa, no sustituye,
@@ -85,7 +85,7 @@ const { isAuthenticated } = useAuth();
             <h2 class="mb-2 text-sm font-black text-text-primary">3. Finalidades</h2>
             <p class="font-bold text-text-primary">Primarias (necesarias)</p>
             <ul class="mt-1 list-disc space-y-1 pl-5">
-              <li>Proveer, operar y mantener la plataforma RIR-HUB (app y consola)</li>
+              <li>Proveer, operar y mantener la plataforma KLAY HUB (app y consola)</li>
               <li>Autenticación y control de acceso de usuarios administrativos</li>
               <li>Soporte técnico y atención al usuario</li>
               <li>Cumplimiento de obligaciones contractuales con los gimnasios clientes</li>
@@ -97,7 +97,7 @@ const { isAuthenticated } = useAuth();
             </ul>
             <p class="mt-2">
               Si no deseas que tus datos sean tratados para finalidades secundarias,
-              manifúestalo en <strong class="text-text-primary">rirhubcontact@gmail.com</strong>.
+              manifúestalo en <strong class="text-text-primary">contacto@klay.club</strong>.
             </p>
           </section>
 
@@ -153,7 +153,7 @@ const { isAuthenticated } = useAuth();
               Puedes ejercer tus derechos de
               <strong class="text-text-primary">Acceso, Rectificación, Cancelación u Oposición</strong>
               (ARCO), así como revocar tu consentimiento, enviando solicitud a
-              <strong class="text-text-primary">rirhubcontact@gmail.com</strong> con:
+              <strong class="text-text-primary">contacto@klay.club</strong> con:
             </p>
             <ul class="mt-1 list-disc space-y-1 pl-5">
               <li>Nombre completo y correo asociado a tu cuenta</li>
@@ -161,7 +161,7 @@ const { isAuthenticated } = useAuth();
               <li>Documento que acredite tu identidad (si se requiere)</li>
             </ul>
             <p class="mt-2">
-              RIR-HUB responderá en un plazo máximo de
+              KLAY HUB responderá en un plazo máximo de
               <strong class="text-text-primary">20 días hábiles</strong> y hará efectivo el
               derecho en los <strong class="text-text-primary">15 días hábiles</strong>
               siguientes, conforme a la normativa vigente.
@@ -178,7 +178,7 @@ const { isAuthenticated } = useAuth();
             <p>
               Puedes revocar tu consentimiento en cualquier momento sin que se
               leguen efectos retroactivos, mediante correo a
-              <strong class="text-text-primary">rirhubcontact@gmail.com</strong>. La revocación
+              <strong class="text-text-primary">contacto@klay.club</strong>. La revocación
               puede implicar la imposibilidad de seguir usando el servicio.
             </p>
           </section>
@@ -200,7 +200,7 @@ const { isAuthenticated } = useAuth();
               <li>Acceso autenticado (Google/Apple) y autorización por rol y sede</li>
               <li>Reglas de seguridad en base de datos (Firestore Security Rules)</li>
               <li>Cifrado en tránsito (HTTPS/TLS) en todas las comunicaciones</li>
-              <li>Los datos de tarjeta son procesados directamente por Stripe; RIR-HUB nunca almacena números de tarjeta</li>
+              <li>Los datos de tarjeta son procesados directamente por Stripe; KLAY HUB nunca almacena números de tarjeta</li>
               <li>Check-in por código QR vinculado a número de socio</li>
             </ul>
           </section>

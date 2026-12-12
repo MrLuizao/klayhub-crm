@@ -46,7 +46,7 @@ export async function recordFeatureUsage(params: {
   } else {
     await docRef.set({
       month,
-      business_id: 'rirhub', // TODO: multi-tenant
+      business_id: 'klayhub', // TODO: multi-tenant
       feature: params.feature,
       plan: params.plan,
       active_members_count: params.active_members_count,

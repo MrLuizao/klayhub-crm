@@ -403,7 +403,7 @@ const branchesGridClass = computed(() =>
               </div>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <NuxtLink :to="`/socios/${m.id}`" class="text-xs font-black text-text-primary transition hover:text-accent">
+                  <NuxtLink :to="`/clientes/${m.id}`" class="text-xs font-black text-text-primary transition hover:text-accent">
                     {{ m.name }}
                   </NuxtLink>
                   <span class="rounded-full border border-stroke bg-base px-2 py-0.5 text-[9px] font-bold text-text-muted">

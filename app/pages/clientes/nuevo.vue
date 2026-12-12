@@ -51,6 +51,7 @@ const sexOptions = [
   { label: 'Otro', value: 'O' },
 ];
 
+/// Otros métodos permanecen visibles para cuando se habiliten.
 const methodOptions = ['Efectivo', 'Tarjeta', 'Transferencia'];
 
 /// UCalendar trabaja con CalendarDate — el form guarda ISO 'YYYY-MM-DD'.
@@ -157,7 +158,7 @@ async function submit(): Promise<void> {
       },
     });
     confirmModalOpen.value = false;
-    await navigateTo(`/socios/${result.member.id}`);
+    await navigateTo(`/clientes/${result.member.id}`);
   } catch (cause) {
     formError.value =
       cause instanceof Error ? cause.message : 'No se pudo crear el socio';
@@ -451,9 +452,12 @@ watch(
             v-for="m in methodOptions"
             :key="m"
             type="button"
+            :disabled="m !== 'Efectivo'"
             class="cursor-pointer rounded-full border px-4 py-1.5 text-xs font-bold transition"
             :class="
-              form.method === m
+              m !== 'Efectivo'
+                ? 'cursor-not-allowed border-stroke bg-base text-text-dim opacity-40'
+                : form.method === m
                 ? 'border-accent bg-accent/15 text-accent'
                 : 'border-stroke bg-base text-text-dim hover:text-text-muted'
             "
@@ -472,7 +476,8 @@ watch(
               v-model.number="form.amount"
               type="number"
               min="1"
-              class="mt-1 w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-text-primary outline-none focus:border-accent"
+              readonly
+              class="mt-1 w-full cursor-default rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-text-primary outline-none"
             />
           </label>
           <label class="block">

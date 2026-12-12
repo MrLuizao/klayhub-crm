@@ -475,7 +475,7 @@ function exportCsv(): void {
                     <div>
                       <button
                         class="cursor-pointer text-xs font-bold text-text-primary transition hover:text-accent hover:underline"
-                        @click="navigateTo(`/socios/${payment.memberId}`)"
+                        @click="navigateTo(`/clientes/${payment.memberId}`)"
                       >
                         {{ payment.memberName }}
                       </button>
@@ -610,7 +610,7 @@ function exportCsv(): void {
                 <td class="px-5 py-3">
                   <button
                     class="cursor-pointer text-xs font-bold text-text-primary transition hover:text-accent hover:underline"
-                    @click="navigateTo(`/socios/${record.userId}`)"
+                    @click="navigateTo(`/clientes/${record.userId}`)"
                   >
                     {{ record.memberName }}
                   </button>

@@ -28,7 +28,7 @@ const hasGeminiKey = ref(false);
 
 const form = reactive<AiPilotConfig>({
   enabled: true,
-  agentName: 'Recepción · RIR-HUB',
+  agentName: 'Recepción · KLAY HUB',
   tone: 'ejecutivo',
   scheduleMode: 'always',
   customInstructions: '',

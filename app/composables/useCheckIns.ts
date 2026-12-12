@@ -12,6 +12,8 @@ const REASON_LABELS: Record<string, string> = {
   PLAN_BRANCH_RESTRICTED: 'Su plan no cubre esta sede',
   PARTNER_TOKEN_INVALID: 'Token de agregador inválido o expirado',
   ALREADY_CHECKED_IN: 'Ya registró entrada',
+  NO_ACTIVE_BOOKING: 'Sin reserva confirmada vigente en esta sede',
+  BRANCH_CLOSED: 'La sede está cerrada',
 };
 
 export const EXPIRING_MESSAGE = 'Membresía por vencer';
@@ -63,6 +65,14 @@ export function useCheckIns(branchId: MaybeRefOrGetter<string>) {
       const result = await dispatch(code);
       lastResult.value = result;
       await loadRecent();
+      return result;
+    } catch {
+      const result: CheckInResult = {
+        granted: false,
+        reason: 'CHECKIN_FAILED',
+        message: 'No se pudo validar el acceso. Intenta de nuevo.',
+      };
+      lastResult.value = result;
       return result;
     } finally {
       submitting.value = false;

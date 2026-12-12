@@ -1,24 +1,33 @@
-# RIR-HUB B2B — Consola de administración
+# KLAY HUB — Consola de administración
 
 Nuxt 3 + Vue 3 (`<script setup lang="ts">`) + Nuxt UI + Tailwind + Lucide.
 **Firebase activo** — Auth + Firestore + FCM son reales (ya no hay mock);
 los endpoints en `server/api/**` escriben con firebase-admin y validan
 rol/sede server-side (`server/utils/staff-auth.ts`).
 
-Repo hermano — app del socio (Flutter):
-`/Users/luis/Develop/Personal/rirhub-app` (tiene su propio `AGENTS.md` con las reglas de arquitectura y el estándar obligatorio de **Estética Luxury tipo Spotify + Micro-interacciones hápticas**: `PressableScale`, `AppHaptics`, halos de luz ambiental, barra `BackdropFilter` y casillas táctiles de PIN).
+**Multi-tenant**: este repo es el template/base; cada club se despliega
+con su propio proyecto Firebase + Vercel + credenciales.
 
-**Modelo de negocio**: un proyecto Firebase = un negocio con varias sedes.
+Repo hermano — app del cliente (Flutter):
+`klayhub-app` (tiene su propio `AGENTS.md` con las reglas de arquitectura y el estándar obligatorio de **Estética Luxury tipo Spotify + Micro-interacciones hápticas**: `PressableScale`, `AppHaptics`, halos de luz ambiental, barra `BackdropFilter` y casillas táctiles de PIN).
+
+**Modelo de negocio**: un proyecto Firebase = un club deportivo
+(vertical actual: canchas de padel — `courts`/`bookings` por slot).
+**FASE B activa**: varias sedes por club y recepción con check-in QR.
+Los módulos pueden apagarse por flag en `runtimeConfig.public.features`
+(`nuxt.config.ts`, `FEATURE_CHECKIN_QR=0` y `FEATURE_MULTI_BRANCH=0`).
+Mismo patrón que
+`churnRetention`/`aiAutopilot`; las páginas y APIs siguen existiendo.
 No existe `brand_id` operativo; el branding vive en `/config/brand`.
 Timezone del negocio: `America/Mexico_City` — todas las fechas de
-ocurrencia (`class_date`, dailyStats) se calculan en esa TZ.
+ocurrencia (`slot_date`, dailyStats) se calculan en esa TZ.
 
 ## ⚡ Regla de Oro de Agilidad y Pruebas
 
 - **NO ejecutar pruebas unitarias (`npm test`, `vitest`, etc.) de forma automática**: Las pruebas solo se realizan **cuando el usuario lo indique expresamente**. No correr suites de prueba ni análisis pesados por iniciativa propia.
 - **Flujo de trabajo ágil y directo**: Resolver solicitudes con modificaciones concisas, precisas y directas al código. Evitar diagnósticos redundantes, pasos intermedios innecesarios o procesos largos.
 - **Validación ligera de sintaxis**: En cambios complejos, la única verificación es sintaxis rápida, sin bloquear al usuario con compilaciones pesadas innecesarias.
-- **PROHIBIDO poner sombras (`shadow-*`, `box-shadow`, `drop-shadow`) en botones (`<button>`, `<UButton>`, o `<a>` con aspecto de botón)** en todos los repositorios (`rirhub-b2b`, `rirhub-landing`, `rirhub-app`). Los botones deben ser completamente limpios y planos en su contorno, sin resplandores ni sombreados exteriores.
+- **PROHIBIDO poner sombras (`shadow-*`, `box-shadow`, `drop-shadow`) en botones (`<button>`, `<UButton>`, o `<a>` con aspecto de botón)** en todos los repositorios (`klayhub-crm`, `klayhub-app`). Los botones deben ser completamente limpios y planos en su contorno, sin resplandores ni sombreados exteriores.
 
 ## Comandos
 
@@ -38,23 +47,20 @@ la salida; el crash de la herramienta no es un error del código.
 Detalle de colecciones y campos en `FIRESTORE.md`; reglas en
 `firestore.rules`.
 
-### Alta de socios (claim)
+### Alta de clientes
 
-Recepción crea al socio (`/socios` → `members.post`) con `member_number`
-+ `contact_email` obligatorio; el backend genera un `claim_pin` de 6 díg
-y lo envía por correo (`server/utils/mail.ts`, SMTP por env — sin SMTP
-se loguea en consola y se muestra en el detalle del socio). La app
-**nunca crea** el registro: el usuario entra con Google/Apple y reclama
-su ficha vía `POST /api/members/claim` (número + PIN, single-use — se
-borra al reclamar). `POST /api/members/{id}/claim-pin` regenera/reenvía
-(staff, scope de sede). `contact_email` ≠ `email` (login Google/Apple).
-Sin vínculo no ve datos del gym.
-- **Desactivación y eliminación de socios (`/socios/[id]`)**:
-  - **Desactivar / Reactivar (`PUT /api/members/{id}` con `membershipStatus: 'EXPIRED' | 'ACTIVE'`)**: Admin (todas las sedes) y Gerente (su sede) pueden desactivar temporalmente a un socio sin borrar su historial (le impide hacer check-in y reservar clases).
-  - **Eliminar (`DELETE /api/members/{id}`)**: Exclusivo para `ADMIN` (elimina el documento `users/{id}` previa confirmación modal).
+Recepción crea al cliente (`/clientes` → `clients.post`) con nombre
++ `contact_email` obligatorio. **Nota**: El modelo de padel usa clientes puntuales sin membresías ni claim_pin.
+El usuario entra con Google/Apple y su perfil se crea automáticamente.
+- **Desactivación y eliminación de clientes (`/clientes/[id]`)**:
+  - **Eliminar (`DELETE /api/clients/{id}`)**: Exclusivo para `ADMIN` (elimina el documento `users/{id}` previa confirmación modal).
 
-### Check-ins y aforo en tiempo real
+### Check-ins y aforo en tiempo real (FASE B activa)
 
+- Acceso por **reserva de cancha confirmada** en la misma sede y fecha
+  CDMX: desde 60 min antes del inicio hasta el final del slot. El servidor
+  valida de nuevo la reserva, el check-in activo y el aforo en transacción;
+  sin membresía no se rechaza por ese motivo.
 - **Dashboard realtime**: `useDashboardRealtime` usa listeners de
   Firestore (`onSnapshot`) en vez de polling — `branches` y
   `recentCheckIns` se actualizan instantáneamente cuando hay cambios.
@@ -75,14 +81,14 @@ Sin vínculo no ve datos del gym.
 - **Cierre de día** (`sweepCheckins` + `sweepClassBookings` en
   `server/utils/close-day.ts`): agrega check-ins a `dailyStats` por
   (sede, fecha del check-in), actualiza `forecasts` (EMA por weekday),
-  borra los docs, limpia `active_checkin_*` de socios, resetea aforo y
-  cupo de clases. Dos entradas: botón "Cerrar sede" del header
+  borra los docs, limpia `active_checkin_*` de clientes, resetea aforo y
+  cupo de canchas. Dos entradas: botón "Cerrar sede" del header
   (`POST /api/branches/{id}/close-day`, cualquier rol pero solo su sede
   salvo admin) y cron global `/api/cron/close-day` (vercel.json
   23:55 CDMX — handler sin sufijo: acepta el GET de Vercel cron y el
   POST con `Bearer CRON_SECRET` de cron-job.org/manual).
 - **Validación de alcance de sede**: `checkin.post` y
-  `classes/{id}/book` rechazan si el plan del socio no tiene
+  `courts/{id}/book` rechazan si el plan del cliente no tiene
   `all_branches` y la sede no es su `branch_id`
   (`PLAN_BRANCH_RESTRICTED` — registrado como denegado).
 - **Agregadores (Wellhub/TotalPass)** — esqueleto con mock:
@@ -93,47 +99,63 @@ Sin vínculo no ve datos del gym.
   del convenio se enchufan ahí por env, sin tocar UI). El check-in se
   escribe en `checkins` con `provider` + `external_id`,
   `user_id: null`, `method: 'partner'` — mismo aforo/TTL/cierre de día
-  que socios. Dedupe: un `external_id` solo rinde una entrada por día.
-  CheckInsList/ScanResultPanel muestran el visitante sin link a socio
+  que clientes. Dedupe: un `external_id` solo rinde una entrada por día.
+  CheckInsList/ScanResultPanel muestran el visitante sin link a cliente
   y sin botón de pago. Índice compuesto
   `provider+external_id+check_in_at` ya deployado.
 
-### Reservas de clase — por ocurrencia
+### Reservas de canchas — por slot de hora
 
-- `bookings/{id}`: `class_id` + `class_date` (YYYY-MM-DD CDMX) +
-  `auth_uid` + `branch_id` (sede donde se toma) + `status`
-  (`confirmed`/`cancelled`). El socio lee solo las suyas; escribe solo el
-  backend.
-- `POST /api/classes/{id}/book` `{date?, branchId?}`: valida membresía
-  `ACTIVE`, fecha en `[hoy, hoy+8]`, vigencia (si hoy, no haber pasado
-  `end_minutes` — respeta `branch_times` de la sede), cupo **en
-  transacción** sobre `classes.booked_by_date[date]`; idempotente por
-  (clase+socio+fecha). `DELETE .../book?date=` cancela esa ocurrencia.
-- `classes.booked` = espejo de "inscritos hoy" total (compat);
-  `booked_by_date` = `{fecha: {branchId: n}}` es la fuente real — cupo
-  **por sede**. Valores planos legacy se migran a la sede de la reserva
-  (o a `'_'` al leer). Reservas viejas sin `class_date` cuentan por su
-  `created_at`. El close-day resetea `booked` y poda llaves `<= hoy`;
-  las fechas futuras se conservan.
-- `GET /api/classes/{id}/roster` — reservas confirmadas de hoy; staff con
-  sede ve solo las de su sede.
+La agenda es **on-the-fly**: no hay colección de slots; `GET
+/api/courts/{id}/slots?date=` cruza `config/club.open_hours` ×
+bookings activos × `courts.blocked_slots` (`server/utils/courts.ts`).
+
+- `bookings/{id}` = un slot: `court_id` + `slot_date` (YYYY-MM-DD CDMX)
+  + `slot_time` (HH:MM) + `duration_minutes` + `auth_uid` + `branch_id` +
+  `status`. El cliente lee solo las suyas (`auth_uid == uid`); escribe
+  solo el backend (`server/utils/court-booking.ts`).
+- `POST /api/courts/{id}/book` `{date?, time?}` → `bookCourt()`:
+  valida cancha activa, rejilla de slots (`open_hours` + `slot_minutes`),
+  fecha `[hoy, hoy+booking_window_days]`, y cupo en **transacción** por
+  rango (`isRangeTaken` sobre bookings del día + `blocked_slots`).
+  Crea el doc en `pending_payment` con `hold_expires_at` = ahora +
+  `hold_minutes`, crea el PaymentIntent del anticipo
+  (`deposit = price × deposit_percent`) y devuelve `clientSecret` para
+  Stripe PaymentSheet. Con `deposit_percent = 0` confirma directo.
+  Idempotente: mismo cliente + mismo horario vigente devuelve el mismo
+  booking/PaymentIntent (`already: true`).
+- Webhook `payment_intent.succeeded` → `confirmBookingPaid()`: pasa a
+  `confirmed`, escribe `/payments` y pone `paid_at`. Si la retención ya
+  expiró y el horario lo tomó otro → `refunded_conflict` + reembolso
+  automático.
+- `DELETE /api/courts/{id}/book?date=&time=` → `cancelCourtBooking()`:
+  respeta `cancellation_hours` (409 si falta menos), cancela el PI si
+  estaba pendiente o **reembolsa** el anticipo si estaba confirmado, y
+  libera el horario.
+- Cron `POST /api/cron/court-holds` → `expireStaleHolds()`: barre
+  `pending_payment` con `hold_expires_at < now`, cancela el PI y marca
+  `expired` (libera el slot).
+- `courts.booked_by_date` = contador denormalizado
+  `{fecha: {hora: 1}}` — espejo para queries rápidas; la fuente real de
+  verdad son los docs de `bookings`.
+- `GET /api/courts/{id}/roster` — reservas `confirmed` de hoy (staff).
 
 ### Avatares (sin fotos subidas)
 
-- **Coach**: `trainers.avatar` = id de `COACH_AVATAR_IDS`
-  (`shared/coach-avatars.ts`) — se elige con picker al crear en
-  `/entrenadores/nuevo` y lo edita solo ADMIN en `[id]` (campo global,
-  fuera de MANAGER_KEYS). Los SVG viven en `public/avatars/coaches/` —
-  regenerar arte con `node scripts/generate-coach-avatars.mjs` (emite a
+- **Instructor**: `instructors.avatar` = id de `INSTRUCTOR_AVATAR_IDS`
+  (`shared/instructor-avatars.ts`) — se elige con picker al crear en
+  `/instructores/nuevo` y lo edita solo ADMIN en `[id]` (campo global,
+  fuera de MANAGER_KEYS). Los SVG viven en `public/avatars/instructors/` —
+  regenerar arte con `node scripts/generate-instructor-avatars.mjs` (emite a
   public/ y al bundle de la app). `photo_url` quedó legacy.
-- **Socio**: `users.avatar` = id de `memberAvatarCatalog` (app) — el
-  socio lo elige en su perfil; self-write permitido vía whitelist en
+- **Cliente**: `users.avatar` = id de `memberAvatarCatalog` (app) — el
+  cliente lo elige en su perfil; self-write permitido vía whitelist en
   firestore.rules. En el B2B se renderiza con `MemberAvatar.vue`
   (espejo del catálogo en `shared/member-avatars.ts` — icono lucide +
-  gradiente) en `/socios`, detalle y ScanResultPanel; mantener ids
+  gradiente) en `/clientes`, detalle y ScanResultPanel; mantener ids
   alineados con la app.
 
-### Soporte / chat socio-staff
+### Soporte / chat cliente-staff
 
 - `conversations/{id}` + subcolección `messages` — solo conversaciones
   **activas**: al resolver (`POST /api/support/{id}/resolve`) se borra el
@@ -145,7 +167,7 @@ Sin vínculo no ve datos del gym.
   TTL → collection groups `conversations` y `messages`, campo
   `expires_at`), hace la misma limpieza — ambos mecanismos coexisten sin
   problema.
-- El socio escribe desde la app ("Ayuda y soporte"); la conversación se
+- El cliente escribe desde la app ("Ayuda y soporte"); la conversación se
   crea perezosa en el **primer mensaje** (`POST /api/support/conversations`),
   no al abrir la pantalla.
 - `unread_member`/`unread_staff` se incrementan en el POST de mensajes y
@@ -158,40 +180,41 @@ Sin vínculo no ve datos del gym.
   menú + toast: `useSupportUnread` (singleton, escucha `unread_staff`,
   beep via Web Audio — el browser lo permite tras el primer click).
 
-### Lealtad (objetivos + recompensas)
+### Lealtad (objetivos + recompensas) - OPCIONAL
 
+- **Nota**: Este módulo es opcional para padel. Si no se usa, eliminar completamente.
 - `checkin.post` concedido → `recordVisitAndReward`
   (`server/utils/loyalty.ts`, transacción): escribe
   `users/{id}/visits/{yyyy-mm-dd}` (doc id = fecha CDMX → dedupe) y, si
-  el socio llegó a su `weekly_goal` esta semana (lunes-domingo CDMX),
+  el cliente llegó a su `weekly_goal` esta semana (lunes-domingo CDMX),
   suma `GOAL_BONUS_POINTS` (50) a `users.points` marcando
   `goal_awarded_week` — una vez por semana. Fallo de lealtad NO tumba
   el check-in (try/catch). También mantiene `points_earned`
   (acumulado histórico — `points` solo es saldo) y al premiar manda
   push FCM a `member_{userId}` con `data.type='loyalty'` (la app abre
   Recompensas al tocarla).
-- **Racha extendida**: si el socio cumple la meta semanas consecutivas,
+- **Racha extendida**: si el cliente cumple la meta semanas consecutivas,
   gana puntos extra (`STREAK_BONUSES` en `loyalty.ts`): 2 semanas +25,
   4 semanas +50, 8 semanas +100, 12 semanas +150. Se trackea con
   `goal_streak` y `goal_streak_week` en el doc del usuario.
 - **Historial de puntos**: cada movimiento (+meta, +racha, -canje) se
   registra en `users/{id}/pointsHistory` vía `recordPointsHistory` —
-  transparencia para el socio. `GET /api/rewards/history` lo expone.
-- `users.weekly_goal` (default 4) lo edita el socio desde la app —
+  transparencia para el cliente. `GET /api/rewards/history` lo expone.
+- `users.weekly_goal` (default 4) lo edita el cliente desde la app —
   whitelisted en rules. `points` y `goal_awarded_*` solo functions.
 - `GET /api/rewards/stats` — KPIs vía agregaciones: `points_earned`
-  emitidos, saldo vivo `points`, socios con meta cumplida esta semana
+  emitidos, saldo vivo `points`, clientes con meta cumplida esta semana
   (scope por sede para no-admin). La página los muestra junto al
   desglose de canjes por sede.
-- `POST /api/rewards/redeem` `{rewardId}` (socio): transacción —
+- `POST /api/rewards/redeem` `{rewardId}` (cliente): transacción —
   valida `rewards.active` + saldo + **stock** → descuenta `points`,
   incrementa `redeemed_count` y crea `users/{id}/redemptions`
   (`code` `RWR-XXXXXX`, `active`, expira 30d). Envía push de
-  confirmación al socio con el código.
+  confirmación al cliente con el código.
 - **Stock limitado**: `rewards.stock` (null = ilimitado) y
   `redeemed_count` — el canje falla si `redeemed_count >= stock`.
 - **Recordatorio de expiración**: cron `redemption-reminder` (diario,
-  09:00 CDMX) envía push a socios con códigos que expiran en 3 días.
+  09:00 CDMX) envía push a clientes con códigos que expiran en 3 días.
 - Panel B2B `/recompensas`: catálogo CRUD (solo admin;
   `GET/POST /api/rewards` + `PUT /api/rewards/:id`), KPIs de canje,
   listado de canjes (`GET /api/rewards/redemptions`, scope por sede vía
@@ -199,34 +222,15 @@ Sin vínculo no ve datos del gym.
   del código en recepción (`POST /api/rewards/redemptions {code}` →
   marca `used`, verifica vigencia + sede).
 
-### Retención y Churn Prediction con IA (Scikit-Learn + Vertex AI)
+### Retención y Churn Prediction con IA (ELIMINADO PARA PADEL)
 
-- **Arquitectura Bi-Nivel**:
-  1. **Tier Estándar / MVP Viable (`sklearn_local`)**: Modelo de Regresión
-     Logística entrenado con scikit-learn con pesos y StandardScaler exportados
-     a `server/models/churn-weights.json`. La inferencia corre en TypeScript
-     puro en Vercel Serverless (`server/utils/churn-model.ts`) en <0.1ms sin
-     dependencias pesadas ni cold-start.
-  2. **Tier Premium / Enterprise (`vertex_ai`)**: Integración con Google Cloud
-     Vertex AI AutoML Tabular (`server/utils/vertex-ai.ts`). Inferencia contra
-     endpoint dedicado vía OAuth2 (GoogleAuth). Incluye fallback automático a
-     `sklearn_local` si la nube es inalcanzable.
-- **Aprovisionamiento bajo demanda (Control del Desarrollador)**:
-  El cliente final (gimnasio) **no configura la IA**; tú como programador la
-  activas o desactivas por despliegue mediante variables de entorno (Vercel / `.env`):
-  `AI_CHURN_ENABLED=1` la activa; si está en `0` o ausente, el módulo permanece
-  oculto en el menú y los crons se saltan inmediatamente.
-  Variables de control: `AI_CHURN_ENABLED`, `AI_CHURN_PROVIDER` (`sklearn_local` o
-  `vertex_ai`), `AI_CHURN_PLAN`, `AI_CHURN_ALERT_THRESHOLD` y credenciales de Vertex AI.
-- **Features de socio** (`server/api/cron/churn-features.post.ts`, 03:00 CDMX):
-  Calcula visitas de los últimos 30 días (`users/{id}/visits`), varianza semanal,
-  días sin asistencia, cancelaciones de clases, tickets de soporte y rachas.
-  Guarda en `users/{id}/churn_features/{fecha}` y denormaliza en
-  `users/{id}.latest_churn_features` para evitar consultas $N+1$.
-- **Inferencia en lote** (`server/api/cron/churn-predict.post.ts`, 03:30 CDMX):
-  Evalúa a los socios activos, actualiza `churn_risk_ml`, `churn_risk_level` y
-  extrae las causas principales en `churn_top_factors` ("Ausente hace 18 días", etc.).
-  Registra telemetría de uso en `usage_analytics` para facturación mensual.
+- **Nota**: Este módulo se elimina completamente para padel ya que el modelo de clientes puntuales es diferente al de membresías recurrentes.
+- Para eliminar:
+  - Eliminar `/app/pages/retencion/`
+  - Eliminar `server/api/cron/churn-*.post.ts`
+  - Eliminar `server/utils/churn-model.ts`, `server/utils/vertex-ai.ts`
+  - Eliminar `server/utils/complaint-risk.ts`, `server/utils/sentiment-analysis.ts`
+  - Eliminar `scripts/train-churn-model.py`, `scripts/export-vertex-dataset.py`
 - **Push automático** (`server/utils/auto-retention.ts`, al final de
   `churn-predict`): solo con `AI_CHURN_AUTO_PUSH=1`. Envía el push Gemini
   del playbook a socios de riesgo **alto** (combinado) sin intervención en
@@ -268,7 +272,7 @@ Sin vínculo no ve datos del gym.
 
 - `pushLogs`: `status` draft/sent/failed + `target` (`auto|home|explore|
   allies|promos|profile`) que la app mapea a tab; `auto` cae al mapping
-  por `kind` (SPONSOR→Aliados, BRAND→Descuentos).
+  por `kind` (SPONSOR→Patrocinadores, BRAND→Descuentos).
 - Flujo manual: crear borrador → "Enviar ahora". El scheduler
   (`cms/push/dispatch` + `scheduledAt`) está **apagado por flag**
   `PUSH_SCHEDULER !== '1'` — código intacto, se reactiva con env.
@@ -276,31 +280,31 @@ Sin vínculo no ve datos del gym.
   `expired_members`. `log.sent` = 1 por envío exitoso al topic (FCM no
   expone suscriptores); el KPI "Tasa de entrega" es SENT/(SENT+FAILED).
 
-### Publicidad self-serve (/anuncia)
+### Publicidad self-serve (/anuncia) - Patrocinadores del club
 
 - Página pública `/anuncia` (sin login — middleware la exime como
   `/legal`): el negocio sube su creativo, elige espacio y semanas, y
   paga por **Stripe Checkout** (hosted). **Los anuncios ya no se
-  segmentan por sede** — todo anuncio lo ven todos los socios;
+  segmentan por sede** — todo anuncio lo ven todos los clientes;
   `branch_id` queda siempre null. Precio server-side:
   `price_per_week × semanas` desde `/config/ads` (lo edita el admin en
   `/publicidad/venta-directa`).
 - **`placement`** (sponsorAds): solo dos valores nuevos — `carousel`
-  (premium: carrusel del Home + Promociones + tope del directorio
-  Aliados) y `list` (solo directorio, orden aleatorio). Docs viejos con
+  (premium: carrusel del Home + Patrocinadores + tope del directorio
+  Patrocinadores) y `list` (solo directorio, orden aleatorio). Docs viejos con
   `both` o sin el campo se normalizan a `carousel` al leerse. Ranking
   `PLACEMENT_RANK` (list<carousel) en shared/types.
 - **Carrusel = 5 espacios** (`CAROUSEL_SLOTS`). Ocupan los ads
   `carousel` más antiguos por `created_at`; si hay más de 5 activos el
   excedente espera en la lista y sube cuando venza alguno. En `/anuncia`
   el comprador ve "X de 5 espacios libres" o, si está lleno, el aviso
-  de que aparecerá solo en Aliados hasta liberarse el próximo lugar
+  de que aparecerá solo en Patrocinadores hasta liberarse el próximo lugar
   (fecha aprox. que calcula `self-serve.get` con ACTIVE + órdenes
   PENDING_APPROVAL).
-- **Directorio Aliados** (app): primero los 5 del carrusel fijados,
+- **Directorio Patrocinadores** (app): primero los 5 del carrusel fijados,
   después TODOS los demás en orden aleatorio — sin favoritismo
   (`alliesAdsProvider` en la app; `carouselAdsProvider` alimenta Home
-  y Promociones).
+  y Patrocinadores).
 - **Pushes — gancho + paquete** (`config/ads.push {enabled, count,
   price}`): TODA compra incluye **1 push gratis** que sale al APROBAR
   la orden (nunca al pagar — pasa por el filtro humano). El paquete
@@ -370,7 +374,7 @@ Sin vínculo no ve datos del gym.
   fail-open al límite local si Redis cae). Ventana deslizante local por
   uid/endpoint. Aplicado a `members/claim`
   (10/10min), `ads/track` (30/min), `support` conv+msg (5 y 20/min),
-  `rewards/redeem` (10/min), `classes/*/book` (20/min),
+  `rewards/redeem` (10/min), `courts/*/book` (10/min, book y cancel),
   `payments/intent` (10/min).
 - **Lockout del claim PIN** — `users.claim_attempts`/`claim_locked_until`:
   **3 fallos → 15 min bloqueado**; se resetean al reclamar bien.
@@ -409,9 +413,9 @@ su propia sede (`session.branchId`), el admin cualquier sede.
 |---|---|---|---|
 | Dashboard (`/`) | ver todas las sedes (sin editar aforo) | ver todas; ajustar aforo solo su sede | ver + ajustar todas |
 | Recepción (`/recepcion`) | su sede (selector bloqueado) | su sede (selector bloqueado) | cualquier sede |
-| Socios (`/socios`) | ver + crear (sin editar existentes) | ver todo; editar/crear solo su sede | editar/crear cualquier sede |
-| Clases (`/clases`) | ver | ver todo; editar solo horario/sala **de su sede** | editar todo (campos globales) |
-| Entrenadores (`/entrenadores`) | ver | ver todo; crear auto-asignado a su sede; gestionar turno de coaches asignados | editar todo + asignar sedes |
+| Clientes (`/clientes`) | ver + crear (sin editar existentes) | ver todo; editar/crear solo su sede | editar/crear cualquier sede |
+| Canchas (`/canchas`) | ver | ver todo; editar solo canchas **de su sede** | editar todo |
+| Instructores (`/instructores`) | ver | ver todo; crear auto-asignado a su sede; gestionar turno de coaches asignados | editar todo + asignar sedes |
 | Sedes (`/sedes`) | sin acceso | ver todas; editar solo la suya | editar todas + crear |
 | Membresías (`/membresias`) | sin acceso | ver catálogo — **NO puede editar ni crear** | editar + crear |
 | Recompensas (`/recompensas`) | ver + validar códigos de su sede | ver + validar códigos de su sede | editar catálogo + validar |
@@ -421,7 +425,7 @@ su propia sede (`session.branchId`), el admin cualquier sede.
 
 La matriz se enforcea **server-side**, no solo en la UI: `RECEPTIONIST`
 recibe 403 en cualquier mutación de trainers (`trainers.post`,
-`trainers/{id}/update|duty`), `classes/{id}.put`, en las lecturas de
+`trainers/{id}/update|duty`), `courts/{id}.put|delete`, en las lecturas de
 publicidad/CMS (`ads/orders.get`, `ads/config.get`, `ads/{id}/stats.get`,
 `cms/**`) y solo cobra a socios de su sede (`payments.post` valida
 `requireBranchScope` contra `member.branch_id`).

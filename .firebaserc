@@ -1,6 +1,7 @@
 {
   "projects": {
-    "rir-hub": "rir-hub"
+    "rir-hub": "rir-hub",
+    "default": "klay-hub"
   },
   "targets": {},
   "etags": {}

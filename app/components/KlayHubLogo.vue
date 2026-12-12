@@ -47,7 +47,7 @@ const tagSizes = {
           class="font-black tracking-tight text-white uppercase"
           :class="textSizes[size]"
         >
-          RIR<span class="logo-gradient-text font-black">HUB</span>
+          KLAY<span class="logo-gradient-text font-black">HUB</span>
         </span>
       </div>
       <p

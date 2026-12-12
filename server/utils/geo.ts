@@ -16,7 +16,7 @@ export async function geocodeAddress(
     const url = `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=mx`;
     const res = await fetch(url, {
       headers: {
-        'User-Agent': 'rirhub-b2b/1.0 (ad geocoding)',
+        'User-Agent': 'klay-hub/1.0 (ad geocoding)',
         'Accept-Language': 'es',
       },
       signal: AbortSignal.timeout(TIMEOUT_MS),

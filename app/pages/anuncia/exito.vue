@@ -63,7 +63,7 @@ definePageMeta({ layout: false });
         class="mt-8 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-text-dim"
       >
         <Dumbbell class="h-3 w-3" />
-        Operado con RIR-HUB
+        Operado con KLAY HUB
       </p>
     </div>
   </div>

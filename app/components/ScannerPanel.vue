@@ -15,17 +15,7 @@ const usbCode = ref('');
 const usbInputRef = ref<HTMLInputElement | null>(null);
 
 const modes = [
-  { id: 'member' as const, label: 'Socio RIR-HUB', logo: '/brand/icon.svg' },
-  {
-    id: 'wellhub' as const,
-    label: 'Wellhub',
-    logo: '/partners/wellhub.svg',
-  },
-  {
-    id: 'totalpass' as const,
-    label: 'TotalPass',
-    logo: '/partners/totalpass.svg',
-  },
+  { id: 'member' as const, label: 'Socio KLAY HUB', logo: '/brand/icon.svg' },
 ];
 
 function submitUsb(): void {

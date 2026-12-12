@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
       },
     });
     confirmModalOpen.value = false;
-    await navigateTo(`/entrenadores/${trainer.id}`);
+    await navigateTo(`/instructores/${trainer.id}`);
   } catch (cause) {
     formError.value =
       cause instanceof Error ? cause.message : 'No se pudo crear el coach';
@@ -116,7 +116,7 @@ async function submit(): Promise<void> {
 onMounted(async () => {
   /// La recepción no gestiona personal — fuera.
   if (!canCreateTrainer.value) {
-    await navigateTo('/entrenadores');
+    await navigateTo('/instructores');
     return;
   }
   try {

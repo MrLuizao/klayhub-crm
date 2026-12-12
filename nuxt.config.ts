@@ -13,7 +13,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'RIR-HUB · Consola B2B',
+      title: 'KLAY HUB · Panel de gestión',
       htmlAttrs: { lang: 'es' },
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
@@ -41,6 +41,9 @@ export default defineNuxtConfig({
       features: {
         churnRetention: process.env.AI_CHURN_ENABLED === '1' || process.env.AI_CHURN_ENABLED === 'true',
         aiAutopilot: process.env.AI_AUTOPILOT_ENABLED === '1' || process.env.AI_AUTOPILOT_ENABLED === 'true',
+        /// Fase B habilitada por defecto; '0' permite desactivar por despliegue.
+        checkinQr: process.env.FEATURE_CHECKIN_QR !== '0' && process.env.FEATURE_CHECKIN_QR !== 'false',
+        multiBranch: process.env.FEATURE_MULTI_BRANCH !== '0' && process.env.FEATURE_MULTI_BRANCH !== 'false',
       },
     },
   },

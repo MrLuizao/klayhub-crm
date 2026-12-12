@@ -14,7 +14,7 @@ function formatHourLabel(h: number): string {
 
 /**
  * GET /api/members/ai-coach
- * Endpoint para la App del Socio (`rirhub-app`):
+ * Endpoint para la App del Socio (`klay-club`):
  * 1. Cruza la hora habitual del socio con el `forecasts/{branchId}` del día actual
  *    para recomendarle la ventana horaria con menor saturación.
  * 2. Evalúa su meta semanal (`weekly_goal`) contra su promedio real y racha para

@@ -1186,7 +1186,7 @@ async function unassignTrainer(): Promise<void> {
             trailing
             @click="
               trainerDetailOpen = false;
-              navigateTo(`/entrenadores/${selectedTrainer?.id}`);
+              navigateTo(`/instructores/${selectedTrainer?.id}`);
             "
           />
           <UButton
@@ -1334,7 +1334,7 @@ async function unassignTrainer(): Promise<void> {
             trailing
             @click="
               classDetailOpen = false;
-              navigateTo(`/clases/${selectedClass?.id}`);
+              navigateTo(`/canchas/${selectedClass?.id}`);
             "
           />
           <UButton

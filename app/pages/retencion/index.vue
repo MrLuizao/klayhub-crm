@@ -551,7 +551,7 @@ onMounted(async () => {
             <div class="flex-1 space-y-2">
               <div class="flex flex-wrap items-center gap-2">
                 <NuxtLink
-                  :to="`/socios/${member.id}`"
+                  :to="`/clientes/${member.id}`"
                   class="text-sm font-black text-text-primary transition hover:text-accent"
                 >
                   {{ member.name }}

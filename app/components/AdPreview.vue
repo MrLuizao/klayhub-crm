@@ -69,7 +69,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  brandName: 'RIR-HUB',
+  brandName: 'KLAY HUB',
   showPush: false,
   row: false,
   showBadges: true,

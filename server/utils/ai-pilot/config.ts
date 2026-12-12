@@ -11,7 +11,7 @@ const TZ = 'America/Mexico_City';
 
 export const DEFAULT_AI_PILOT_CONFIG: AiPilotConfig = {
   enabled: true,
-  agentName: 'Recepción · RIR-HUB',
+  agentName: 'Recepción · KLAY HUB',
   tone: 'ejecutivo',
   scheduleMode: 'always',
   customInstructions:

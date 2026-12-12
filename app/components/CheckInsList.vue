@@ -37,7 +37,7 @@ function timeOf(timestamp: number): string {
             v-if="record.userId"
             type="button"
             class="block max-w-full cursor-pointer truncate text-xs font-bold text-text-primary transition hover:text-accent hover:underline"
-            @click="navigateTo(`/socios/${record.userId}`)"
+            @click="navigateTo(`/clientes/${record.userId}`)"
           >
             {{ record.memberName }}
           </button>

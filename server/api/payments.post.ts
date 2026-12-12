@@ -43,10 +43,8 @@ export default defineEventHandler(async (event): Promise<PaymentRecord> => {
   const method = ALLOWED_METHODS.has(body?.method ?? '')
     ? (body!.method as string)
     : 'cash';
-  const amount =
-    typeof body?.amount === 'number' && body.amount > 0
-      ? Math.round(body.amount)
-      : Number(plan.price ?? 0);
+  /// El monto aprobado siempre coincide con el precio del plan elegido.
+  const amount = Number(plan.price ?? 0);
 
   const paymentRef = db().collection('payments').doc();
   /// La membresía se extiende +30d desde max(hoy, vencimiento vigente).

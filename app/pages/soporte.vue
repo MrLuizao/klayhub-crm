@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
             <div>
               <div class="flex items-center gap-2">
                 <NuxtLink
-                  :to="`/socios/${selected.memberId}`"
+                  :to="`/clientes/${selected.memberId}`"
                   class="text-sm font-bold text-text-primary transition hover:text-accent"
                 >
                   {{ selected.memberName }}

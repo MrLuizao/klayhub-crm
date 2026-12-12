@@ -351,7 +351,7 @@ onMounted(async () => {
                     <p
                       class="text-[9px] font-black uppercase tracking-widest text-text-primary"
                     >
-                      RIR-HUB
+                      KLAY HUB
                     </p>
                   </div>
                   <p

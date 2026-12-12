@@ -114,10 +114,8 @@ export default defineEventHandler(
       });
     }
 
-    const amount =
-      typeof body?.amount === 'number' && body.amount > 0
-        ? Math.round(body.amount)
-        : Number(plan.price ?? 0);
+    /// El monto aprobado siempre coincide con el precio del plan elegido.
+    const amount = Number(plan.price ?? 0);
 
     /// Siguiente member_number (CF-NNNNN) — zero-padded ordena bien.
     const last = await db()

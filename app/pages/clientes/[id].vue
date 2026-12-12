@@ -78,9 +78,8 @@ const planItems = computed(() =>
   })),
 );
 
-const methodItems = ['Efectivo', 'Tarjeta', 'Transferencia'].map(
-  (m) => ({ label: m, value: m }),
-);
+/// Los otros métodos se muestran deshabilitados hasta configurar el cobro.
+const methodItems = ['Efectivo', 'Tarjeta', 'Transferencia'];
 
 function openPayModal(): void {
   const current = plans.value.find(
@@ -442,7 +441,7 @@ async function deleteMember(): Promise<void> {
       color: 'success',
     });
     deleteModalOpen.value = false;
-    router.push('/socios');
+    router.push('/clientes');
   } catch (error: any) {
     useToast().add({
       title: 'Error al eliminar',
@@ -1044,7 +1043,8 @@ async function deleteMember(): Promise<void> {
                 v-model.number="payForm.amount"
                 type="number"
                 min="1"
-                class="mt-1 w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                readonly
+                class="mt-1 w-full cursor-default rounded-xl border border-stroke bg-base px-3 py-2 text-sm text-text-primary outline-none"
               />
             </label>
             <label class="block">
@@ -1053,12 +1053,23 @@ async function deleteMember(): Promise<void> {
               >
                 Método
               </span>
-              <USelectMenu
-                v-model="payForm.method"
-                :items="methodItems"
-                value-key="value"
-                class="mt-1 w-full"
-              />
+              <div class="mt-1 flex flex-wrap gap-2">
+                <button
+                  v-for="method in methodItems"
+                  :key="method"
+                  type="button"
+                  :disabled="method !== 'Efectivo'"
+                  class="rounded-full border px-3 py-2 text-xs font-bold transition"
+                  :class="
+                    method === 'Efectivo'
+                      ? 'cursor-pointer border-accent bg-accent/15 text-accent'
+                      : 'cursor-not-allowed border-stroke bg-base text-text-dim opacity-40'
+                  "
+                  @click="payForm.method = method"
+                >
+                  {{ method }}
+                </button>
+              </div>
             </label>
           </div>
         </div>

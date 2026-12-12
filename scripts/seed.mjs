@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-/// Siembra el esquema completo de FIRESTORE.md en el proyecto real.
-/// Uso: node scripts/seed.mjs   (lee service-account.json de la raíz)
-/// Crea usuarios Auth de staff y socios demo — password: demo1234
+/// Siembra el schema de KLAY Club en el proyecto Firebase del tenant.
+/// Uso: node scripts/seed.mjs   (lee service-account.json de la raíz —
+/// ese archivo define el tenant: un proyecto Firebase = un club).
+/// Crea staff con password demo1234; los socios quedan SIN cuenta Auth
+/// (se reclaman desde la app con número + claim_pin).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -21,47 +23,51 @@ const DAY = 86_400_000;
 const TZ = 'America/Mexico_City';
 const now = Date.now();
 
+const BRANCH_ID = 'default';
+const CLUB_NAME = process.env.CLUB_NAME || 'KLAY Club';
+const CLUB_DOMAIN = process.env.CLUB_DOMAIN || 'klayclub.mx';
+
 async function ensureUser(email, displayName) {
   try {
     return (await auth.getUserByEmail(email)).uid;
   } catch {
-    return (await auth.createUser({ email, password: DEMO_PASSWORD, displayName })).uid;
+    return (
+      await auth.createUser({
+        email,
+        password: DEMO_PASSWORD,
+        displayName,
+      })
+    ).uid;
   }
 }
 
-function localDate(date) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(date);
-}
-
-function trafficCurve(seed) {
-  const arr = new Array(24).fill(0);
-  let a = seed;
-  const rnd = () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  for (let h = 6; h <= 22; h++) {
-    const base = 0.16 + 0.52 * Math.exp(-((h - 8) ** 2) / 4.5) + 0.78 * Math.exp(-((h - 19) ** 2) / 5.5);
-    arr[h] = Math.round(Math.max(0.05, base + (rnd() - 0.5) * 0.08) * 40);
-  }
-  return arr;
-}
-
-console.log('Sembrando en proyecto', sa.project_id);
+console.log('Sembrando tenant', sa.project_id, '—', CLUB_NAME);
 
 // ═══ config/brand ═══
 await db.collection('config').doc('brand').set({
-  name: 'RIR-HUB',
+  name: CLUB_NAME,
   logo_url: '',
-  colors: { primary: '#8b5cf6', accent: '#ec4899', background: '#08080d' },
+  colors: { primary: '#6d5df1', accent: '#8b5cf6', background: '#08080d' },
   timezone: TZ,
   currency: 'MXN',
   socials: {},
 });
+console.log('✓ config/brand');
+
+// ═══ config/club — espejo de DEFAULT_CLUB en server/utils/courts.ts ═══
+const open = { open: '07:00', close: '23:00' };
+await db.collection('config').doc('club').set({
+  open_hours: {
+    sun: open, mon: open, tue: open, wed: open,
+    thu: open, fri: open, sat: open,
+  },
+  slot_minutes: 60,
+  cancellation_hours: 6,
+  booking_window_days: 8,
+  deposit_percent: 50,
+  hold_minutes: 10,
+});
+console.log('✓ config/club');
 
 // ═══ config/ads — venta directa de publicidad (self-serve /anuncia) ═══
 await db.collection('config').doc('ads').set({
@@ -75,81 +81,88 @@ await db.collection('config').doc('ads').set({
   /// la orden compró esa sede ("todas" avisa a todos).
   notify: { global: [], by_branch: {} },
 });
+console.log('✓ config/ads');
 
-// ═══ branches ═══
-const branches = [
-  { id: 'select', name: 'VIP', max: 200, open: 360, close: 1320, address: 'Av. Hidalgo · Centro', lat: 19.2926, lng: -99.6572 },
-  { id: 'xpress', name: 'Fast', max: 90, open: 360, close: 1320, address: 'Av. Paseo Tollocan #412', lat: 19.2548, lng: -99.6057 },
-  { id: 'centro', name: 'Centro', max: 150, open: 420, close: 1320, address: 'Av. Juárez Sur #129', lat: 19.2855, lng: -99.6549 },
-  { id: 'carranza', name: 'Norte', max: 120, open: 420, close: 1300, address: 'C. Carranza #285', lat: 19.281, lng: -99.6603 },
+// ═══ branches — una sola sede en fase A (id 'default', el mismo que
+// usan courts.branch_id y bookings.branch_id) ═══
+await db.collection('branches').doc(BRANCH_ID).set({
+  name: 'Sede Central',
+  image_url: 'https://picsum.photos/seed/padel-cf-central/800/500',
+  address: 'Av. Hidalgo · Centro, Toluca',
+  max_capacity: 120,
+  current_capacity: 0,
+  status: 'OPEN',
+  open_minutes: 7 * 60,
+  close_minutes: 23 * 60,
+  lat: 19.2926,
+  lng: -99.6572,
+});
+console.log('✓ branches: 1 (default)');
+
+// ═══ courts — mismas 3 canchas del mock de la app ═══
+const courts = [
+  {
+    id: 'central', name: 'Cancha Central', type: 'indoor',
+    surface: 'Pasto sintético', capacity: 4, price: 450,
+    slotMinutes: null,
+    description: 'Cancha techada con iluminación profesional.',
+  },
+  {
+    id: 'norte', name: 'Cancha Norte', type: 'outdoor',
+    surface: 'Césped', capacity: 4, price: 350,
+    slotMinutes: null,
+    description: 'Cancha exterior con vistas al jardín.',
+  },
+  {
+    id: 'sur', name: 'Cancha Sur', type: 'outdoor',
+    surface: 'Pasto sintético', capacity: 4, price: 400,
+    slotMinutes: 90,
+    description: 'Cancha exterior amplia, ideal para principiantes.',
+  },
 ];
-for (const b of branches) {
-  await db.collection('branches').doc(b.id).set({
-    name: b.name, image_url: `https://picsum.photos/seed/cf-${b.id}/800/500`,
-    address: b.address, max_capacity: b.max, current_capacity: 0,
-    status: 'OPEN', open_minutes: b.open, close_minutes: b.close,
-    lat: b.lat, lng: b.lng,
+for (const c of courts) {
+  await db.collection('courts').doc(c.id).set({
+    branch_id: BRANCH_ID,
+    name: c.name,
+    type: c.type,
+    surface: c.surface,
+    capacity: c.capacity,
+    price_per_hour: c.price,
+    slot_minutes: c.slotMinutes,
+    active: true,
+    description: c.description,
+    photo_url: '',
+    blocks: [],
   });
 }
-console.log('✓ branches:', branches.length);
+console.log('✓ courts:', courts.length);
 
-// ═══ plans ═══
-const plans = [
-  { id: 'classic', name: 'Plan Classic', price: 199, features: ['Acceso a 1 sede', 'Clases grupales', 'Pase digital QR'], highlight: false, all: false },
-  { id: 'plus', name: 'Plan Plus', price: 299, features: ['Acceso a todas las sedes', 'Clases grupales', 'Invita a 1 amigo/mes'], highlight: false, all: true },
-  { id: 'black', name: 'Plan Black', price: 399, features: ['Acceso a todas las sedes', 'Clases + invitados ilimitados', 'Cupones exclusivos'], highlight: true, all: true },
-  { id: 'select', name: 'Plan Select', price: 249, features: ['Solo sede Select', 'Zona premium', 'Pase digital QR'], highlight: false, all: false },
-  { id: 'xpress', name: 'Plan Xpress', price: 179, features: ['Solo sede Xpress', 'Horario extendido', 'Pase digital QR'], highlight: false, all: false },
-];
-for (const p of plans) {
-  await db.collection('plans').doc(p.id).set({
-    name: p.name, price: p.price, features: p.features,
-    highlight: p.highlight, all_branches: p.all,
-    stripe_product_id: null, stripe_price_id: null, active: true,
-  });
-}
-console.log('✓ plans:', plans.length);
-
-// ═══ trainers ═══
+// ═══ trainers — instructores de padel (avatar = id de COACH_AVATAR_IDS
+// en shared/coach-avatars.ts; la app los pinta con CoachAvatar) ═══
 const trainers = [
-  { id: 't1', name: 'Marcos Villalba', specialty: 'Fuerza · Hipertrofia', branchIds: ['select', 'centro'], shift: 'MAÑANA', onDuty: true },
-  { id: 't2', name: 'Lucía Ortega', specialty: 'Movilidad · Yoga', branchIds: ['select'], shift: 'MAÑANA', onDuty: true },
-  { id: 't3', name: 'Diego Salas', specialty: 'Cross Training', branchIds: ['centro', 'carranza'], shift: 'TARDE', onDuty: true },
-  { id: 't4', name: 'Carla Mendoza', specialty: 'Pérdida de grasa', branchIds: ['carranza', 'select'], shift: 'TARDE', onDuty: false },
-  { id: 't5', name: 'Iván Paredes', specialty: 'Boxeo · Acondicionamiento', branchIds: ['xpress', 'carranza'], shift: 'NOCHE', onDuty: false },
+  { id: 'padel-1', name: 'Andrés Cervantes', specialty: 'Técnica · Drive y víbora', avatar: 'tide', shift: 'MAÑANA', onDuty: true },
+  { id: 'padel-2', name: 'Sofía Marín', specialty: 'Nivel inicial · Reglas y saque', avatar: 'rosa', shift: 'TARDE', onDuty: true },
+  { id: 'padel-3', name: 'Diego Fuentes', specialty: 'Competitivo · Táctica de pares', avatar: 'ember', shift: 'NOCHE', onDuty: false },
 ];
 for (const t of trainers) {
   await db.collection('trainers').doc(t.id).set({
-    branch_ids: t.branchIds, name: t.name, specialty: t.specialty,
-    photo_url: `https://picsum.photos/seed/cf-${t.id}/300/300`,
-    shift: t.shift, is_on_duty: t.onDuty, active: true,
+    branch_ids: [BRANCH_ID],
+    name: t.name,
+    specialty: t.specialty,
+    avatar: t.avatar,
+    photo_url: '',
+    shift: t.shift,
+    is_on_duty: t.onDuty,
+    active: true,
   });
 }
 console.log('✓ trainers:', trainers.length);
 
-// ═══ classes ═══
-const classes = [
-  { id: 'cl1', name: 'Spinning Extreme', coachId: 't1', coach: 'Marcos Villalba', branchIds: ['select', 'centro'], room: 'Sala Cycle 1', start: 360, end: 420, cap: 24, times: { centro: { start_minutes: 510, end_minutes: 570, room: 'Sala Cycle 2' } } },
-  { id: 'cl2', name: 'Yoga Flow', coachId: 't2', coach: 'Lucía Ortega', branchIds: ['select'], room: 'Sala Mind', start: 450, end: 510, cap: 18, times: {} },
-  { id: 'cl3', name: 'Funcional HIIT', coachId: 't3', coach: 'Diego Salas', branchIds: ['centro'], room: 'Sala Cross', start: 735, end: 795, cap: 20, times: {} },
-  { id: 'cl4', name: 'Body Pump', coachId: 't4', coach: 'Carla Mendoza', branchIds: ['select', 'carranza'], room: 'Sala Power', start: 1080, end: 1140, cap: 26, times: { carranza: { start_minutes: 1170, end_minutes: 1230, room: 'Sala Power 2' } } },
-  { id: 'cl4b', name: 'Zumba Party', coachId: '', coach: 'Roxana Medina', branchIds: ['centro', 'carranza'], room: 'Sala Ritmo', start: 1170, end: 1230, cap: 30, times: {} },
-  { id: 'cl4b2', name: 'Box Training', coachId: 't5', coach: 'Iván Paredes', branchIds: ['carranza', 'xpress'], room: 'Ring Central', start: 1200, end: 1260, cap: 16, times: {} },
-];
-for (const c of classes) {
-  await db.collection('classes').doc(c.id).set({
-    name: c.name, branch_ids: c.branchIds, coach_id: c.coachId, coach: c.coach,
-    room: c.room, start_minutes: c.start, end_minutes: c.end,
-    capacity: c.cap, booked: 0, branch_times: c.times,
-  });
-}
-console.log('✓ classes:', classes.length);
-
 // ═══ staff auth + docs ═══
 const staffDefs = [
-  { email: 'admin@rirhub.mx', name: 'Admin Global', role: 'ADMIN', branch: null },
-  { email: 'gerente@rirhub.mx', name: 'Gerente VIP', role: 'MANAGER', branch: 'select' },
-  { email: 'recepcion@rirhub.mx', name: 'Recepción VIP', role: 'RECEPTIONIST', branch: 'select' },
+  { email: `admin@${CLUB_DOMAIN}`, name: 'Admin del Club', role: 'ADMIN', branch: null },
+  { email: `gerente@${CLUB_DOMAIN}`, name: 'Gerente Sede Central', role: 'MANAGER', branch: BRANCH_ID },
+  { email: `recepcion@${CLUB_DOMAIN}`, name: 'Recepción', role: 'RECEPTIONIST', branch: BRANCH_ID },
 ];
 for (const s of staffDefs) {
   const uid = await ensureUser(s.email, s.name);
@@ -159,130 +172,92 @@ for (const s of staffDefs) {
 }
 console.log('✓ staff:', staffDefs.map((s) => s.email).join(', '));
 
-// ═══ members (auth + users) ═══
+// ═══ socios demo — SIN cuenta Auth: se reclaman desde la app con
+// número CF-XXXXX + claim_pin (POST /api/members/claim). El PIN de
+// prueba es 123456 para ambos. ═══
 const members = [
-  { email: 'socio1@rirhub.mx', name: 'Luis Rojas', branch: 'select', plan: 'black', num: 'CF-00421', until: now + 45 * DAY, status: 'ACTIVE' },
-  { email: 'socio2@rirhub.mx', name: 'Carla Mendoza', branch: 'carranza', plan: 'plus', num: 'CF-01187', until: now - 12 * DAY, status: 'EXPIRED' },
-  { email: 'socio3@rirhub.mx', name: 'Diego Salas', branch: 'centro', plan: 'select', num: 'CF-00873', until: now + 30 * DAY, status: 'ACTIVE' },
-  { email: 'socio4@rirhub.mx', name: 'Roxana Vega', branch: 'select', plan: 'black', num: 'CF-00219', until: now - 1 * DAY, status: 'ACTIVE' },
-  { email: 'socio5@rirhub.mx', name: 'Iván Paredes', branch: 'xpress', plan: 'xpress', num: 'CF-01540', until: now - 40 * DAY, status: 'EXPIRED' },
+  { num: 'CF-00001', name: 'Luis Rojas', contact: 'socio1@klayclub.mx', pin: '123456' },
+  { num: 'CF-00002', name: 'Carla Mendoza', contact: 'socio2@klayclub.mx', pin: '654321' },
 ];
-const memberIds = [];
 for (const m of members) {
-  const uid = await ensureUser(m.email, m.name);
-  memberIds.push(uid);
-  await db.collection('users').doc(uid).set({
-    branch_id: m.branch, name: m.name,
-    photo_url: `https://picsum.photos/seed/cf-${m.num}/300/300`,
-    member_number: m.num, qr_code: uid,
-    membership_status: m.status, membership_plan_id: m.plan,
-    membership_until: Timestamp.fromMillis(m.until),
-    first_name: null, middle_name: null, paternal_last_name: null,
-    maternal_last_name: null, sex: null, birth_date: null,
-    phone: null, id_number: null,
-    stripe_customer_id: null, last_checkin_at: null,
-    active_checkin_id: null, active_checkin_branch: null,
-    weekly_goal: 4, points: 0,
+  /// Doc id aleatorio — el socio aún no tiene auth_uid; el claim lo liga.
+  const ref = db.collection('users').doc();
+  await ref.set({
+    branch_id: BRANCH_ID,
+    name: m.name,
+    avatar: null,
+    photo_url: null,
+    member_number: m.num,
+    contact_email: m.contact,
+    claim_pin: m.pin,
+    claim_attempts: 0,
+    email: null,
+    auth_uid: null,
+    membership_status: null,
+    membership_plan_id: null,
+    membership_until: null,
+    first_name: null, middle_name: null,
+    paternal_last_name: null, maternal_last_name: null,
+    sex: null, birth_date: null, phone: null, id_number: null,
+    qr_code: null, stripe_customer_id: null,
+    last_checkin_at: null, active_checkin_id: null, active_checkin_branch: null,
+    weekly_goal: 3, points: 0, goal_awarded_week: null,
     created_at: FieldValue.serverTimestamp(),
   });
 }
-console.log('✓ members:', members.length);
+console.log('✓ users:', members.length, '(claim: número + PIN 123456/654321)');
 
-// ═══ visits (historial de lealtad, 14 días) ═══
-// Patrón por socio: socio1 constante (6/sem), socio3 medio (3/sem).
-const visitPatterns = [6, 0, 3, 5, 0];
-for (let i = 0; i < memberIds.length; i++) {
-  const daysAgo = visitPatterns[i];
-  if (!daysAgo) continue;
-  for (let d = 1; d <= 14; d++) {
-    /// salta domingos y ~cada 3er día según el patrón del socio
-    const date = new Date(now - d * DAY);
-    if (date.getDay() === 0 || (d + i) % Math.max(2, 8 - daysAgo) !== 0) continue;
-    await db.collection('users').doc(memberIds[i]).collection('visits')
-      .doc(localDate(date)).set({
-        branch_id: members[i].branch, checkin_id: null,
-        at: Timestamp.fromMillis(date.getTime()),
-      });
-  }
-}
-console.log('✓ visits (lealtad)');
-
-// ═══ rewards (catálogo fijo) ═══
+// ═══ rewards (catálogo fijo — textos padel) ═══
 const rewards = [
-  { id: 'smoothie', name: 'Smoothie gratis', desc: 'Un smoothie del bar al terminar tu entrenamiento', cost: 50, icon: 'cup' },
-  { id: 'guest-pass', name: 'Pase de invitado', desc: 'Un día gratis para un acompañante', cost: 100, icon: 'users' },
-  { id: 'pt-session', name: 'Sesión con entrenador', desc: '30 minutos de sesión personalizada', cost: 200, icon: 'dumbbell' },
-  { id: 'week-free', name: 'Semana gratis', desc: '7 días de extensión en tu membresía', cost: 350, icon: 'calendar' },
-  { id: 'merch', name: 'Kit merch RIR-HUB', desc: 'Playera + shaker de la marca del gym', cost: 500, icon: 'shirt' },
+  { id: 'cold-drink', name: 'Bebida fría', desc: 'Agua o bebida del bar después de tu partido', cost: 40, icon: 'cup' },
+  { id: 'guest-pass', name: 'Pase de invitado', desc: 'Un acompañante juega gratis una hora', cost: 100, icon: 'users' },
+  { id: 'clinic', name: 'Clínica de padel', desc: 'Sesión grupal de técnica con instructor', cost: 200, icon: 'dumbbell' },
+  { id: 'night-slot', name: 'Slot nocturno gratis', desc: 'Una hora de cancha después de las 20:00', cost: 300, icon: 'calendar' },
+  { id: 'merch', name: 'Kit KLAY Club', desc: 'Camiseta + muñequeras de la marca', cost: 500, icon: 'shirt' },
 ];
 for (const r of rewards) {
   await db.collection('rewards').doc(r.id).set({
     name: r.name, description: r.desc, points_cost: r.cost,
     icon: r.icon, image_url: '', active: true,
+    redeemed_count: 0,
     created_at: FieldValue.serverTimestamp(),
   });
 }
 console.log('✓ rewards:', rewards.length);
 
-// ═══ payments (historial) ═══
-const paySeeds = [
-  { m: 0, plan: 'black', planName: 'Plan Black', amount: 399, method: 'terminal', ago: 1 },
-  { m: 2, plan: 'select', planName: 'Plan Select', amount: 249, method: 'terminal', ago: 1 },
-  { m: 3, plan: 'black', planName: 'Plan Black', amount: 399, method: 'cash', ago: 0.7, declined: true },
-  { m: 1, plan: 'plus', planName: 'Plan Plus', amount: 299, method: 'cash', ago: 1.5 },
-];
-for (let i = 0; i < paySeeds.length; i++) {
-  const s = paySeeds[i];
-  await db.collection('payments').add({
-    member_id: memberIds[s.m], member_name: members[s.m].name,
-    member_number: members[s.m].num, branch_id: members[s.m].branch,
-    plan_id: s.plan, plan: s.planName, amount: s.amount, currency: 'mxn',
-    provider: 'manual', method: s.method,
-    transaction_id: `TX-SEED-${i + 1}`,
-    stripe_payment_intent_id: null, stripe_charge_id: null, receipt_url: null,
-    status: s.declined ? 'DECLINED' : 'APPROVED',
-    failure_reason: s.declined ? 'Fondos insuficientes' : null,
-    created_at: Timestamp.fromMillis(now - s.ago * DAY),
-    created_by: 'reception',
-  });
-}
-console.log('✓ payments:', paySeeds.length);
-
-// ═══ promotions ═══
+// ═══ promotions — banner + cupones temáticos padel ═══
 await db.collection('promotions').doc('banner-1').set({
   type: 'banner', branch_id: null,
-  title: 'Whey X-Treme 25% OFF',
-  subtitle: 'Suplementos de recepción · solo esta semana',
-  badge: '-25%', image_url: 'https://picsum.photos/seed/cf-banner-1/900/500',
+  title: 'Noches de padel -20%',
+  subtitle: 'Reserva después de las 20:00 y lleva tu anticipo con descuento',
+  badge: '-20%', image_url: 'https://picsum.photos/seed/padel-banner-1/900/500',
   created_at: Timestamp.fromMillis(now - DAY), expires_at: null,
 });
 const coupons = [
-  { id: 'c1', title: 'Proteína X-Treme -25%', desc: 'En suplementos de recepción', badge: '-25%', code: 'CF-PRO25', plans: ['plus', 'black'] },
-  { id: 'c2', title: 'Invita a un amigo', desc: 'Clase grupal gratis para un acompañante', badge: '1 FREE', code: 'CF-GUEST1', plans: ['black'] },
-  { id: 'c3', title: 'Bebidas 2x1', desc: 'Bebidas de recepción después de las 18:00', badge: '2x1', code: 'CF-BEB2X1', plans: ['classic', 'plus', 'select', 'xpress'] },
-  { id: 'c4', title: 'Merch RIR-HUB -15%', desc: 'Camisetas, guantes y accesorios', badge: '-15%', code: 'CF-MERCH15', plans: ['classic', 'select', 'xpress'] },
+  { id: 'padel-1', title: 'Primera reserva -30%', desc: 'Descuento en tu primera cancha del club', badge: '-30%', code: 'PADEL30' },
+  { id: 'padel-2', title: 'Cumpleaños gratis', desc: 'Una hora de cancha el día de tu cumpleaños', badge: '1 FREE', code: 'CUMPLE1' },
 ];
 for (const c of coupons) {
   await db.collection('promotions').doc(c.id).set({
     type: 'coupon', branch_id: null, title: c.title, description: c.desc,
-    badge: c.badge, code: c.code, plan_ids: c.plans,
+    badge: c.badge, code: c.code, plan_ids: ['ALL'],
     created_at: Timestamp.fromMillis(now - 2 * DAY), expires_at: null,
   });
 }
 console.log('✓ promotions: 1 banner +', coupons.length, 'cupones');
 
-// ═══ sponsorAds ═══
+// ═══ sponsorAds — aliados del club ═══
 const ads = [
-  { id: 'ad1', advertiser: 'NutriShop', title: 'Whey X-Treme -20%', color: 0xfff97316, branch: null, status: 'ACTIVE', imp: 8420, taps: 512, ends: 30 },
-  { id: 'ad2', advertiser: 'SportLine', title: 'Guantes y straps -15%', color: 0xffef4444, branch: 'select', status: 'ACTIVE', imp: 3210, taps: 198, ends: 15 },
-  { id: 'ad3', advertiser: 'Café Verde', title: 'Cold brew 2x1 post-entreno', color: 0xff22c55e, branch: 'centro', status: 'PAUSED', imp: 1180, taps: 74, ends: 45 },
+  { id: 'ad1', advertiser: 'PadelShop MX', title: 'Palas -15% para socios', color: 0xff6366f1, ends: 30, imp: 1200, taps: 87 },
+  { id: 'ad2', advertiser: 'Café Cancha', title: 'Cold brew 2x1 post-partido', color: 0xff22c55e, ends: 15, imp: 940, taps: 63 },
+  { id: 'ad3', advertiser: 'FitPadel', title: 'Ropa deportiva -20%', color: 0xfff97316, ends: 45, imp: 2100, taps: 141 },
 ];
 for (const a of ads) {
   await db.collection('sponsorAds').doc(a.id).set({
     advertiser: a.advertiser, title: a.title,
-    subtitle: 'Solo con tu credencial de socio', badge: 'ALIADO',
+    subtitle: 'Solo con tu cuenta de socio', badge: 'ALIADO',
     brand_color: a.color, image_url: `https://picsum.photos/seed/${a.id}/700/400`,
-    cta_label: 'Ver oferta', branch_id: a.branch, status: a.status,
+    cta_label: 'Ver oferta', branch_id: BRANCH_ID, status: 'ACTIVE',
     ends_at: Timestamp.fromMillis(now + a.ends * DAY),
     impressions: a.imp, taps: a.taps,
     description: '', address: '', lat: 19.25, lng: -99.6, phone: '',
@@ -292,68 +267,9 @@ for (const a of ads) {
 }
 console.log('✓ sponsorAds:', ads.length);
 
-// ═══ pushLogs + store ═══
-await db.collection('pushLogs').add({
-  title: 'Spin Night', body: 'Reserva tu bici para la clase de las 19:00 en Select.',
-  audience: 'ALL', branch_id: null, kind: 'BRAND',
-  status: 'SENT', scheduled_at: null, sent: 1248,
-  created_at: Timestamp.fromMillis(now - DAY / 2),
-});
-const products = [
-  { name: 'Whey Protein 2lb', category: 'Suplementos', price: 899, tag: 'POPULAR' },
-  { name: 'Guantes de entrenamiento', category: 'Accesorios', price: 349, tag: null },
-  { name: 'Playera RIR-HUB', category: 'Ropa', price: 299, tag: 'NUEVO' },
-  { name: 'Creatina 300g', category: 'Suplementos', price: 549, tag: null },
-];
-for (const p of products) {
-  await db.collection('store').doc('catalog').collection('products').add({
-    name: p.name, category: p.category, price: p.price,
-    old_price: null, image_url: '', tag: p.tag,
-  });
-}
-console.log('✓ pushLogs + products');
-
-// ═══ dailyStats (14 días) + forecasts ═══
-for (const b of branches) {
-  const weekdayCurve = {};
-  for (let d = 14; d >= 1; d--) {
-    const date = new Date(now - d * DAY);
-    const dateStr = localDate(date);
-    const curve = trafficCurve(d * 7 + branches.indexOf(b));
-    const total = curve.reduce((s, v) => s + v, 0);
-    const granted = Math.round(total * 0.94);
-    await db.collection('dailyStats').doc(`${b.id}_${dateStr}`).set({
-      branch_id: b.id, date: dateStr, total, granted, denied: total - granted,
-      by_method: { qr: Math.round(granted * 0.65), usb: Math.round(granted * 0.35) },
-      by_plan: {
-        classic: Math.round(granted * 0.3), plus: Math.round(granted * 0.25),
-        black: Math.round(granted * 0.2), select: Math.round(granted * 0.15),
-        xpress: Math.round(granted * 0.1),
-      },
-      by_hour: curve,
-      peak_capacity: Math.max(...curve),
-      unique_members: Math.round(granted * 0.6),
-    });
-    const wd = String(((date.getDay() + 6) % 7) + 1);
-    const key = `${b.id}_${wd}`;
-    const prev = weekdayCurve[key] ?? new Array(24).fill(0);
-    weekdayCurve[key] = curve.map((v, h) => prev[h] * 0.5 + v * 0.5);
-  }
-  const byWeekday = {};
-  for (let wd = 1; wd <= 7; wd++) {
-    byWeekday[String(wd)] =
-      weekdayCurve[`${b.id}_${wd}`] ?? trafficCurve(wd + branches.indexOf(b));
-  }
-  await db.collection('forecasts').doc(b.id).set({
-    by_weekday: byWeekday, sample_days: 14,
-    updated_at: FieldValue.serverTimestamp(),
-  });
-}
-console.log('✓ dailyStats (14d × 4 sedes) + forecasts');
-
-console.log('\nListo. Accesos demo (password demo1234):');
-console.log('  admin@rirhub.mx      → ADMIN');
-console.log('  gerente@rirhub.mx    → MANAGER (Select)');
-console.log('  recepcion@rirhub.mx  → RECEPTIONIST (Select)');
-console.log('  socio1..5@rirhub.mx  → socios');
+console.log('\nListo — tenant', sa.project_id, 'sembrado.');
+console.log('Staff demo (password ' + DEMO_PASSWORD + '):');
+for (const s of staffDefs) console.log('  -', s.email, `(${s.role})`);
+console.log('Socios demo (claim en la app):');
+for (const m of members) console.log(`  - ${m.num} · PIN ${m.pin} · ${m.contact}`);
 process.exit(0);

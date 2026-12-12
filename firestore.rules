@@ -50,6 +50,8 @@ service cloud.firestore {
 
     // ═══════════════ CONFIG DE MARCA ═══════════════
 
+    // Incluye /config/club (datos públicos del club para usuarios
+    // autenticados); escritura solo ADMIN.
     match /config/{doc} {
       allow read: if signedIn();
       allow write: if isAdmin();
@@ -136,9 +138,9 @@ service cloud.firestore {
     // ═══════════════ SOCIOS ═══════════════
 
     // El socio se ubica por doc id (seed) o por auth_uid (reclamo en app).
-    function isSelf() {
+    function isSelf(memberDocId) {
       return signedIn()
-        && (request.auth.uid == uid
+        && (request.auth.uid == memberDocId
             || resource.data.auth_uid == request.auth.uid);
     }
 
@@ -181,7 +183,7 @@ service cloud.firestore {
                           'membership_until', 'member_number', 'qr_code',
                           'stripe_customer_id', 'last_checkin_at',
                           'claim_pin', 'contact_email']))
-        || (isSelf()
+        || (isSelf(uid)
             && request.resource.data.diff(resource.data)
                  .affectedKeys()
                  .hasOnly(['photo_url', 'avatar', 'phone', 'first_name',
@@ -260,8 +262,22 @@ service cloud.firestore {
     // staff las lista todas.
 
     match /bookings/{id} {
-      allow read: if isStaff()
-        || (signedIn() && resource.data.auth_uid == request.auth.uid);
+      // Cliente: solo las suyas (query debe filtrar auth_uid == uid).
+      // Staff: admin todas; gerente/recepción solo su sede.
+      // Campos canchas: court_id, slot_date, slot_time, duration_minutes,
+      // status, price, deposit, balance, hold_expires_at, payment_intent_id.
+      allow read: if (signedIn() && resource.data.auth_uid == request.auth.uid)
+        || isAdmin()
+        || ((isManager() || isReceptionist())
+            && resource.data.branch_id == staffBranch());
+      allow create, update, delete: if false;
+    }
+
+    // ═══════════════ CANCHAS ═══════════════
+    // Lectura para cualquier usuario autenticado; escritura solo backend
+    // (Admin SDK ignora reglas) — disponibilidad/cupo nunca por cliente.
+    match /courts/{id} {
+      allow read: if signedIn();
       allow create, update, delete: if false;
     }
 

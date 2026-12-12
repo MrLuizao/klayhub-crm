@@ -126,25 +126,25 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
         roles: ['ADMIN', 'MANAGER'],
       },
       {
-        to: '/clases',
-        label: 'Clases',
+        to: '/canchas',
+        label: 'Canchas',
         icon: CalendarDays,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {
-        to: '/entrenadores',
-        label: 'Entrenadores',
+        to: '/instructores',
+        label: 'Instructores',
         icon: Medal,
         roles: ['ADMIN', 'MANAGER'],
       },
     ],
   },
   {
-    label: 'Miembros',
+    label: 'Clientes',
     items: [
       {
-        to: '/socios',
-        label: 'Socios',
+        to: '/clientes',
+        label: 'Clientes',
         icon: Users,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
@@ -221,6 +221,14 @@ const visibleGroups = computed(() =>
         if (item.to === '/piloto-ia' && !runtimeConfig.public.features?.aiAutopilot) {
           return false;
         }
+        // FASE B — check-in QR: oculto hasta activar FEATURE_CHECKIN_QR
+        if (item.to === '/recepcion' && !runtimeConfig.public.features?.checkinQr) {
+          return false;
+        }
+        // FASE B — multi-sede: oculto hasta activar FEATURE_MULTI_BRANCH
+        if (item.to === '/sedes' && !runtimeConfig.public.features?.multiBranch) {
+          return false;
+        }
         return item.roles.includes(session.value?.role ?? 'RECEPTIONIST');
       }),
     }))
@@ -235,7 +243,7 @@ const pageTitle = computed(() => {
       route.path === item.to ||
       (item.to !== '/' && route.path.startsWith(`${item.to}/`)),
   );
-  return item?.label ?? 'RIR-HUB';
+  return item?.label ?? 'KLAY HUB';
 });
 
 onMounted(() => {
@@ -252,7 +260,7 @@ onMounted(() => {
     >
       <div class="border-b border-stroke px-5 py-5">
         <NuxtLink to="/" class="group block">
-          <RirhubLogo size="md" tagline="B2B & DMS" />
+          <KlayHubLogo size="md" tagline="B2B & DMS" />
         </NuxtLink>
       </div>
 

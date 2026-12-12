@@ -1,17 +1,13 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 
-import type { CheckInAlert, CheckInResult } from '#shared/types';
+import type { CheckInResult } from '#shared/types';
 
 import { closeExpiry } from '../utils/checkin-shared';
+import { slotStartMs, todayCdmx } from '../utils/courts';
 import { db, toCheckIn } from '../utils/db';
 import { recordVisitAndReward } from '../utils/loyalty';
 import { verifyQrToken } from '../utils/qr';
 import { requireBranchScope, requireStaff } from '../utils/staff-auth';
-
-const GRACE_PERIOD_DAYS = 3;
-
-const EXPIRED_MESSAGE = 'Membresía Vencida - Favor de pasar a caja';
-const EXPIRING_MESSAGE = 'Membresía por vencer';
 
 interface MemberData {
   name?: string;
@@ -26,36 +22,6 @@ interface MemberData {
     at?: string;
     returned_at?: string | null;
   } | null;
-}
-
-function evaluateMembership(d: MemberData): {
-  granted: boolean;
-  alert: CheckInAlert;
-  message?: string;
-  reason?: string;
-} {
-  const now = Date.now();
-  if (d.membership_status !== 'ACTIVE') {
-    return {
-      granted: false,
-      alert: 'RED',
-      reason: 'MEMBERSHIP_EXPIRED',
-      message: EXPIRED_MESSAGE,
-    };
-  }
-  const until = d.membership_until?.toMillis() ?? null;
-  if (until === null || until >= now) {
-    return { granted: true, alert: 'GREEN' };
-  }
-  if (now <= until + GRACE_PERIOD_DAYS * 86_400_000) {
-    return { granted: true, alert: 'YELLOW', message: EXPIRING_MESSAGE };
-  }
-  return {
-    granted: false,
-    alert: 'RED',
-    reason: 'MEMBERSHIP_EXPIRED',
-    message: EXPIRED_MESSAGE,
-  };
 }
 
 /// TTL compartido con el check-in de partners → `closeExpiry` en
@@ -100,13 +66,12 @@ export default defineEventHandler(async (event): Promise<CheckInResult> => {
   }
 
   const member = (memberSnap.data() ?? {}) as MemberData;
-  /// El plan define el alcance de sede: `all_branches` = multi-sede.
+  /// El plan antiguo solo se conserva como dato histórico del cliente.
   const planSnap = member.membership_plan_id
     ? await db().collection('plans').doc(member.membership_plan_id).get()
     : null;
   const plan = planSnap?.data() ?? {};
   const planName = (plan.name as string | undefined) ?? '';
-  const planAllBranches = plan.all_branches === true;
   const memberView = {
     id: memberSnap.id,
     branchId: (memberSnap.get('branch_id') as string) ?? '',
@@ -155,71 +120,35 @@ export default defineEventHandler(async (event): Promise<CheckInResult> => {
       expires_at: expires,
     });
 
-  const evaluation = evaluateMembership(member);
-  if (!evaluation.granted) {
-    await writeRecord(false, evaluation.reason ?? 'MEMBERSHIP_EXPIRED', 'RED', null);
+  // En pádel el acceso lo concede una reserva pagada de esta sede, desde
+  // 60 minutos antes del inicio hasta el final del slot (hora CDMX).
+  const authUid = String(memberSnap.get('auth_uid') || memberSnap.id);
+  const today = todayCdmx().date;
+  const reservations = await db().collection('bookings')
+    .where('auth_uid', '==', authUid)
+    .where('slot_date', '==', today)
+    .get();
+  const now = Date.now();
+  const activeBooking = reservations.docs.find((doc) => {
+    const booking = doc.data();
+    if (booking.status !== 'confirmed' || booking.branch_id !== branchId) return false;
+    const start = slotStartMs(today, String(booking.slot_time ?? ''));
+    const duration = Number(booking.duration_minutes);
+    return Number.isFinite(start) && Number.isFinite(duration) && duration > 0
+      && now >= start - 60 * 60_000 && now < start + duration * 60_000;
+  });
+  if (!activeBooking) {
+    await writeRecord(false, 'NO_ACTIVE_BOOKING', 'RED', null);
     return {
       granted: false,
       alert: 'RED',
-      reason: evaluation.reason,
-      message: evaluation.message,
-      member: memberView,
-    };
-  }
-
-  /// Planes de una sede solo entran a la sede de registro del socio.
-  const homeBranch = (memberSnap.get('branch_id') as string) ?? '';
-  if (!planAllBranches && homeBranch !== branchId) {
-    await writeRecord(false, 'PLAN_BRANCH_RESTRICTED', 'RED', null);
-    return {
-      granted: false,
-      alert: 'RED',
-      reason: 'PLAN_BRANCH_RESTRICTED',
-      message: `Tu plan ${planName} no incluye esta sede — solo tu sede de registro`,
-      member: memberView,
-    };
-  }
-
-  if (member.active_checkin_id) {
-    await writeRecord(false, 'ALREADY_CHECKED_IN', 'YELLOW', null);
-    return {
-      granted: false,
-      alert: 'YELLOW',
-      reason: 'ALREADY_CHECKED_IN',
-      message: 'El socio ya registró entrada',
-      member: memberView,
-    };
-  }
-
-  const current = Number(branch.current_capacity ?? 0);
-  const max = Number(branch.max_capacity ?? 0);
-  if (max > 0 && current >= max) {
-    await writeRecord(false, 'BRANCH_FULL', 'RED', null);
-    return {
-      granted: false,
-      alert: 'RED',
-      reason: 'BRANCH_FULL',
+      reason: 'NO_ACTIVE_BOOKING',
+      message: 'No hay una reserva confirmada vigente en esta sede',
       member: memberView,
     };
   }
 
   const recordRef = db().collection('checkins').doc();
-  const batch = db().batch();
-  batch.set(recordRef, {
-    user_id: memberSnap.id,
-    branch_id: branchId,
-    member_name: member.name ?? '',
-    membership_type: planName,
-    membership_plan_id: member.membership_plan_id ?? '',
-    method: body?.method ?? 'qr',
-    granted: true,
-    reason: null,
-    membership_alert: evaluation.alert,
-    check_in_at: FieldValue.serverTimestamp(),
-    checked_out: false,
-    checked_out_at: null,
-    expires_at: closeExpiry(Number(branch.close_minutes ?? 1320)),
-  });
   const userUpdatePayload: Record<string, unknown> = {
     last_checkin_at: FieldValue.serverTimestamp(),
     active_checkin_id: recordRef.id,
@@ -238,11 +167,49 @@ export default defineEventHandler(async (event): Promise<CheckInResult> => {
     }
   }
 
-  batch.update(db().collection('users').doc(memberSnap.id), userUpdatePayload);
-  batch.update(branchSnap.ref, {
-    current_capacity: FieldValue.increment(1),
+  // Lecturas y escritura en la misma transacción: dos escaneos simultáneos
+  // no pueden duplicar el ingreso ni superar el aforo.
+  const denial = await db().runTransaction(async (tx) => {
+    const [liveBranch, liveMember, liveBooking] = await Promise.all([
+      tx.get(branchSnap.ref),
+      tx.get(memberSnap.ref),
+      tx.get(activeBooking.ref),
+    ]);
+    if (liveBooking.get('status') !== 'confirmed') return 'NO_ACTIVE_BOOKING';
+    if (liveMember.get('active_checkin_id')) return 'ALREADY_CHECKED_IN';
+    if (liveBranch.get('status') !== 'OPEN') return 'BRANCH_CLOSED';
+    const max = Number(liveBranch.get('max_capacity') ?? 0);
+    if (max > 0 && Number(liveBranch.get('current_capacity') ?? 0) >= max) {
+      return 'BRANCH_FULL';
+    }
+    tx.set(recordRef, {
+      user_id: memberSnap.id,
+      branch_id: branchId,
+      member_name: member.name ?? '',
+      membership_type: planName,
+      membership_plan_id: member.membership_plan_id ?? '',
+      method: body?.method ?? 'qr',
+      granted: true,
+      reason: null,
+      membership_alert: 'GREEN',
+      check_in_at: FieldValue.serverTimestamp(),
+      checked_out: false,
+      checked_out_at: null,
+      expires_at: closeExpiry(Number(liveBranch.get('close_minutes') ?? 1320)),
+    });
+    tx.update(memberSnap.ref, userUpdatePayload);
+    tx.update(branchSnap.ref, { current_capacity: FieldValue.increment(1) });
+    return null;
   });
-  await batch.commit();
+  if (denial) {
+    await writeRecord(false, denial, denial === 'ALREADY_CHECKED_IN' ? 'YELLOW' : 'RED', null);
+    return {
+      granted: false,
+      alert: denial === 'ALREADY_CHECKED_IN' ? 'YELLOW' : 'RED',
+      reason: denial,
+      member: memberView,
+    };
+  }
 
   /// Lealtad: visita del día + premio por meta semanal. Si falla no debe
   /// tumbar la respuesta del check-in (la entrada ya quedó registrada).
@@ -254,8 +221,8 @@ export default defineEventHandler(async (event): Promise<CheckInResult> => {
 
   return {
     granted: true,
-    alert: evaluation.alert,
-    message: evaluation.message ?? '',
+    alert: 'GREEN',
+    message: '',
     member: memberView,
     record: toCheckIn(await recordRef.get()),
   };

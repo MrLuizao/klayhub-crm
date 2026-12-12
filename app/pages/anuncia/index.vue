@@ -291,10 +291,10 @@ onMounted(async () => {
         class="mx-auto max-w-lg rounded-2xl border border-stroke bg-surface p-10 text-center"
       >
         <div class="mb-4 flex justify-center">
-          <RirhubLogo size="lg" :show-tagline="false" />
+          <KlayHubLogo size="lg" :show-tagline="false" />
         </div>
         <h1 class="mt-4 text-lg font-black text-text-primary">
-          Publicidad con {{ info?.brandName || 'RIR-HUB' }}
+          Publicidad con {{ info?.brandName || 'KLAY HUB' }}
         </h1>
         <p class="mt-2 text-sm leading-relaxed text-text-muted">
           La venta directa de anuncios no está disponible por ahora. Acércate
@@ -306,7 +306,7 @@ onMounted(async () => {
       <template v-else>
         <div class="mb-8 text-center">
           <div class="mb-4 flex justify-center">
-            <RirhubLogo size="lg" tagline="PLATAFORMA DE ANUNCIANTES" />
+            <KlayHubLogo size="lg" tagline="PLATAFORMA DE ANUNCIANTES" />
           </div>
           <h1 class="mt-4 text-2xl font-black tracking-tight text-text-primary">
             Anuncia tu negocio en la app de {{ info.brandName }}
@@ -799,7 +799,7 @@ onMounted(async () => {
 
           <AdPreview
             :preview="preview"
-            :brand-name="info.brandName || 'RIR-HUB'"
+            :brand-name="info.brandName || 'KLAY HUB'"
             show-push
           />
         </div>
@@ -847,7 +847,7 @@ onMounted(async () => {
         >
           <Building2 class="h-3 w-3" />
           Venta de espacios publicitarios de {{ info.brandName }} — operado con
-          RIR-HUB
+          KLAY HUB
         </p>
       </template>
     </div>

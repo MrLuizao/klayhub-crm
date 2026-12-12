@@ -28,21 +28,23 @@ otro proyecto Firebase, no otro tenant.
 
 ```
 /config/brand                    configuración white-label (1 doc)
+/config/club                     config del club: horarios, slot, anticipo (1 doc)
 /config/ads                      precios de venta directa de publicidad (1 doc)
 /config/features                 módulos y features IA del negocio (1 doc)
 
 /branches/{branchId}             sedes
-/plans/{planId}                  planes de membresía (catálogo + Stripe)
-/trainers/{trainerId}            entrenadores
-/classes/{classId}               clases (definición + overrides por sede)
+/plans/{planId}                  planes de membresía (LEGADO padel — clientes puntuales)
+/trainers/{trainerId}            instructores (padel)
+/courts/{courtId}                canchas — precio/hora, slot, bloqueos
+/classes/{classId}               LEGADO gym — ya no se usa en padel
 
 /users/{userId}                  socios
 /users/{userId}/coupons/{id}     cupones generados del socio (rules: solo lectura)
 /users/{userId}/churn_features/{d} histórico diario de features de ML
 /staff/{uid}                     personal (rol + sede)
 
-/checkins/{checkinId}            entradas del día (TTL — se borran solas)
-/bookings/{bookingId}            reservas de clase por ocurrencia (class_date)
+/checkins/{checkinId}            entradas del día (TTL — FASE B)
+/bookings/{bookingId}            reservas de cancha por slot (court_id+slot_date+slot_time)
 /bookings_archive/{id}            reservas archivadas por el close-day (solo staff)
 /dailyStats/{statId}             agregado diario por sede (historia de reportes)
 /forecasts/{branchId}            aforo típico por hora/día de semana (app)
@@ -77,6 +79,23 @@ Un solo documento. Lo leen la app y el B2B al arrancar para tematizarse.
 | `socials` | map | `{ instagram, facebook, … }` |
 
 Escritura: solo ADMIN.
+
+---
+
+### `/config/club` — configuración del club (1 doc)
+
+Parámetros de la agenda de canchas — la app y el API los leen en cada
+request (`getClubConfig`); si el doc no existe aplican los defaults.
+Edición: `PUT /api/club` (admin/gerente según endpoint).
+
+| Campo | Tipo | Default | Notas |
+|---|---|---|---|
+| `open_hours` | map | 07:00–23:00 todos los días | `{ sun..sat: {open:'HH:MM', close:'HH:MM'} }` — null/cerrado = sin slots ese día |
+| `slot_minutes` | number | 60 | Duración del slot (15–240); la cancha puede sobreescribir con `slot_minutes` propio |
+| `cancellation_hours` | number | 6 | Horas mínimas de anticipación para cancelar con reembolso |
+| `booking_window_days` | number | 8 | Días hacia adelante reservables |
+| `deposit_percent` | number | 50 | % de anticipo cobrado por Stripe al reservar (0 = confirma sin pago) |
+| `hold_minutes` | number | 10 | Minutos que una reserva `pending_payment` retiene el slot antes de expirar |
 
 ---
 
@@ -266,7 +285,12 @@ Lectura: todos. Escritura: ADMIN todo; MANAGER crea en su sede y solo edita
 
 ---
 
-### `/classes/{classId}` — clases
+### `/classes/{classId}` — clases (LEGADO)
+
+**Ya no se usa en padel** — el modelo de reservas es por slot de cancha
+(`/courts` + `/bookings`). Se conserva la colección y el código
+(`server/utils/class-booking.ts`) por si un tenant migra desde gym.
+La app Flutter ya no la consume.
 
 Definición global + overrides por sede en `branch_times`.
 
@@ -290,23 +314,56 @@ La reserva es por **ocurrencia** (fecha CDMX), no por clase en abstracto:
 reservas simultáneas no rebasan `capacity` de esa sede. `DELETE` toma
 `?date=` y decrementa la llave de la sede registrada en la reserva.
 
-### `/bookings/{bookingId}` — reservas de clase
+### `/courts/{courtId}` — canchas de padel
 
-Escritura solo vía API (functions); el socio lee las suyas
-(`auth_uid == uid`, stream acotado a `class_date >= hoy`). Las reservas
-con `class_date < hoy` se archivan a `/bookings_archive` en el close-day
-(`archivePastBookings`, lotes de 400) — ahí quedan como historial para
-reportes; lectura solo staff.
+Una cancha = un doc. La agenda se calcula on-the-fly combinando
+`config/club` (horarios/slot global) con `slot_minutes`/`blocked_slots`
+propios de la cancha — **no hay colección de slots**.
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `class_id` | string | → `classes/{id}` |
-| `class_date` | string | `YYYY-MM-DD` CDMX — la ocurrencia reservada |
-| `user_id` / `auth_uid` | string | Socio (doc id + auth uid) |
-| `member_name` | string | Snapshot para roster |
-| `branch_id` | string | Sede donde se toma la clase |
-| `status` | string | `confirmed` / `cancelled` |
+| `name` | string | "Cancha Central", etc. |
+| `branch_id` | string | → `branches/{id}` (una cancha pertenece a una sede) |
+| `slot_minutes` | number \| null | Override de duración; null = usa `config/club.slot_minutes` |
+| `price_per_hour` | number | MXN/hora — base para `price`/`deposit` del booking |
+| `blocked_slots` | string[] | `["YYYY-MM-DD|HH:MM"]` — bloqueos manuales (mantenimiento/eventos) |
+| `active` | bool | false = oculta de la app y rechaza reservas |
+| `sort_order` | number | Orden en listas |
+
+Lectura: todos los autenticados (`GET /api/courts`). Escritura: ADMIN/MANAGER.
+Los slots disponibles salen de `GET /api/courts/{id}/slots?date=` que
+cruza horario de `config/club` × bookings activos × `blocked_slots`.
+
+---
+
+### `/bookings/{bookingId}` — reservas de cancha por slot
+
+Escritura solo vía API (`server/utils/court-booking.ts`); el socio lee
+las suyas (`auth_uid == uid`). Un doc = un slot (`court_id` +
+`slot_date` + `slot_time`, clave lógica de disponibilidad).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `court_id` | string | → `courts/{id}` |
+| `slot_date` | string | `YYYY-MM-DD` CDMX |
+| `slot_time` | string | `HH:MM` inicio del slot |
+| `branch_id` | string | Denormalizado de la cancha |
+| `user_id` / `auth_uid` | string | Socio |
+| `member_name` | string | Snapshot |
+| `status` | string | `confirmed` / `pending_payment` / `cancelled` / `expired` |
+| `price` | number | MXN — precio total del slot |
+| `deposit` | number | MXN — anticipo cobrado por Stripe |
+| `balance` | number | MXN — `price - deposit` a pagar en sede |
+| `hold_expires_at` | timestamp | Solo `pending_payment` — cron `court-holds` la expira |
+| `stripe_payment_intent_id` | string | PI del anticipo |
 | `created_at` / `cancelled_at` | timestamp | |
+
+Flujo: `POST /api/courts/{id}/book` `{date,time}` crea el doc en
+`pending_payment` (hold) y devuelve `clientSecret` → la app cobra el
+depósito con Stripe PaymentSheet → webhook `payment_intent.succeeded`
+pasa a `confirmed`. `DELETE /api/courts/{id}/book?date&time` cancela con
+reglas de `config/club.cancellation_hours`. El cron `/api/cron/court-holds`
+(barre `pending_payment` vencidos → `expired` libera el slot). |
 
 El gerente solo puede escribir su propia clave dentro de `branch_times` —
 nada de campos globales ni otras sedes (se fuerza en reglas).

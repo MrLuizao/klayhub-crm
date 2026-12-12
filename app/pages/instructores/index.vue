@@ -90,7 +90,7 @@ async function runToggleDuty(): Promise<void> {
       <button
         v-if="canCreateTrainer"
         class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-[11px] font-black text-base transition hover:opacity-90"
-        @click="navigateTo('/entrenadores/nuevo')"
+        @click="navigateTo('/instructores/nuevo')"
       >
         <Plus class="h-3.5 w-3.5" />
         Nuevo coach
@@ -132,7 +132,7 @@ async function runToggleDuty(): Promise<void> {
           <div class="min-w-0 flex-1">
             <button
               class="cursor-pointer truncate text-left text-sm font-black text-text-primary transition hover:text-accent hover:underline"
-              @click="navigateTo(`/entrenadores/${trainer.id}`)"
+              @click="navigateTo(`/instructores/${trainer.id}`)"
             >
               {{ trainer.name }}
             </button>

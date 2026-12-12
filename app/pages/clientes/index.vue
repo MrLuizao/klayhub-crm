@@ -280,7 +280,7 @@ function formatDate(ts: number | null): string {
       <button
         v-if="canCreateMember"
         class="ml-auto flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-[11px] font-black text-base transition hover:opacity-90"
-        @click="navigateTo('/socios/nuevo')"
+        @click="navigateTo('/clientes/nuevo')"
       >
         <Plus class="h-3.5 w-3.5" />
         Nuevo socio
@@ -328,7 +328,7 @@ function formatDate(ts: number | null): string {
                 <div>
                   <button
                     class="cursor-pointer text-xs font-bold text-text-primary transition hover:text-accent hover:underline"
-                    @click="navigateTo(`/socios/${member.id}`)"
+                    @click="navigateTo(`/clientes/${member.id}`)"
                   >
                     {{ member.name }}
                   </button>

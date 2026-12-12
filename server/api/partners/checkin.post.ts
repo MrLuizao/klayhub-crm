@@ -14,6 +14,14 @@ import { requireBranchScope, requireStaff } from '../../utils/staff-auth';
 /// TTL que el check-in de socios. Sin doc en /users — user_id = null.
 export default defineEventHandler(async (event): Promise<CheckInResult> => {
   const staff = await requireStaff(event);
+  // El validador actual es un mock; nunca admitir tokens inventados por
+  // defecto en una recepción de producción.
+  if (process.env.PARTNER_CHECKIN_MOCK !== '1') {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Check-in de agregadores no disponible hasta integrar su API',
+    });
+  }
   const body = await readBody<{
     provider?: string;
     token?: string;
