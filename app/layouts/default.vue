@@ -4,6 +4,7 @@ import {
   Bell,
   Bot,
   Brain,
+  CalendarCheck,
   CalendarDays,
   CreditCard,
   DoorClosed,
@@ -129,6 +130,12 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
         to: '/canchas',
         label: 'Canchas',
         icon: CalendarDays,
+        roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
+      },
+      {
+        to: '/reservaciones',
+        label: 'Reservaciones',
+        icon: CalendarCheck,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {

@@ -23,7 +23,7 @@ export default defineEventHandler(async (event): Promise<SupportMessage[]> => {
   try {
     const staff = await requireStaff(event);
     // Staff debe tener acceso a la sede de la conversación
-    if (staff.role !== 'ADMIN' && staff.branchId !== conv.branch_id) {
+    if (staff.role !== 'ADMIN' && conv.branch_id !== 'default' && staff.branchId !== conv.branch_id) {
       throw createError({ statusCode: 403, message: 'Fuera de tu sede' });
     }
     // Marcar mensajes del socio como leídos
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event): Promise<SupportMessage[]> => {
     return {
       id: d.id,
       conversationId: id,
-      sender: data.sender === 'staff' ? 'staff' : 'member',
+      sender: data.sender === 'staff' ? 'staff' : data.sender === 'ai' ? 'ai' : 'member',
       senderName: String(data.sender_name ?? ''),
       text: String(data.text ?? ''),
       createdAt: data.created_at?.toMillis?.() ?? Date.now(),

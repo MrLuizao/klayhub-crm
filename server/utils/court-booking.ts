@@ -16,6 +16,8 @@ import {
   toMinutes,
   todayCdmx,
 } from './courts';
+import { sendMail } from './mail';
+import { buildBookingQrPayload } from './qr';
 import { useStripe } from './stripe';
 
 const err = (statusCode: number, statusMessage: string) =>
@@ -253,7 +255,7 @@ export async function confirmBookingPaid(opts: {
   const b = snap.data()!;
   if (b.status === 'confirmed') return 'noop';
 
-  let outcome: 'confirmed' | 'refunded_conflict' = 'confirmed';
+  let outcome = 'confirmed' as 'confirmed' | 'refunded_conflict';
   await db().runTransaction(async (tx) => {
     const fresh = await tx.get(ref);
     const cur = fresh.data()!;
@@ -286,15 +288,17 @@ export async function confirmBookingPaid(opts: {
         [`booked_by_date.${cur.slot_date}.${cur.slot_time}`]: 1,
       });
     }
+    const qrToken = buildBookingQrPayload(ref.id, String(cur.folio ?? ref.id));
     tx.update(ref, {
       status: 'confirmed',
       hold_expires_at: null,
       paid_at: FieldValue.serverTimestamp(),
       payment_intent_id: opts.paymentIntentId,
+      qr_token: qrToken,
     });
     tx.set(db().collection('payments').doc(), {
       member_id: cur.user_id ?? '',
-      member_name: cur.member_name ?? '',
+      member_name: cur.member_name ?? cur.guest_name ?? '',
       member_number: '',
       branch_id: cur.branch_id ?? null,
       plan_id: '',
@@ -318,6 +322,61 @@ export async function confirmBookingPaid(opts: {
 
   if (outcome === 'refunded_conflict') {
     await useStripe().refunds.create({ payment_intent: opts.paymentIntentId });
+    return outcome;
+  }
+
+  if (outcome === 'confirmed') {
+    const folio = String(b.folio ?? ref.id);
+    const courtName = String(b.court_name ?? 'Cancha Punto 30');
+    const slotDate = String(b.slot_date ?? '');
+    const slotTime = String(b.slot_time ?? '');
+    const guestEmail = b.guest_email ? String(b.guest_email) : '';
+    const conversationId = b.conversation_id ? String(b.conversation_id) : '';
+    const bookBase = process.env.PUBLIC_BOOK_URL?.replace(/\/+$/, '') || 'http://localhost:3001';
+    const passUrl = `${bookBase}/pase/${encodeURIComponent(folio)}`;
+
+    if (conversationId) {
+      try {
+        const convRef = db().collection('conversations').doc(conversationId);
+        const convSnap = await convRef.get();
+        if (convSnap.exists) {
+          const msgRef = convRef.collection('messages').doc();
+          const now = FieldValue.serverTimestamp();
+          const expiresAt = Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
+          const confirmText =
+            `¡Pago confirmado! Tu reserva en ${courtName} (${slotDate} · ${slotTime}) quedó confirmada con el folio ${folio}.` +
+            (guestEmail ? ` También enviamos los detalles a ${guestEmail}.` : '') +
+            `\n${passUrl}`;
+          await db().runTransaction(async (tx) => {
+            tx.set(msgRef, {
+              conversation_id: conversationId,
+              sender: 'ai',
+              sender_name: 'Recepción · Punto 30',
+              text: confirmText,
+              created_at: now,
+              read: false,
+              expires_at: expiresAt,
+            });
+            tx.update(convRef, {
+              last_message_at: now,
+              last_message_preview: confirmText.slice(0, 120),
+              unread_member: FieldValue.increment(1),
+              expires_at: expiresAt,
+            });
+          });
+        }
+      } catch (e) {
+        console.error('[confirmBookingPaid] Error al notificar en chat:', e);
+      }
+    }
+
+    if (guestEmail) {
+      void sendMail({
+        to: guestEmail,
+        subject: `Reserva confirmada ${folio} · Punto 30`,
+        html: `<p>Hola ${String(b.guest_name ?? '')},</p><p>Tu anticipo fue recibido y tu reserva en <strong>${courtName}</strong> quedó confirmada.</p><p><strong>Folio:</strong> ${folio}<br/><strong>Fecha y hora:</strong> ${slotDate} · ${slotTime}</p><p><a href="${passUrl}">Ver tu pase digital y código QR aquí</a></p><p>Te esperamos en Punto 30 Metepec.</p>`,
+      }).catch(() => {});
+    }
   }
   return outcome;
 }

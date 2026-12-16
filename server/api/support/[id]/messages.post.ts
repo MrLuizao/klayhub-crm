@@ -42,7 +42,7 @@ export default defineEventHandler(async (event): Promise<SupportMessage> => {
   // Intentar auth como staff primero
   try {
     const staff = await requireStaff(event);
-    if (staff.role !== 'ADMIN' && staff.branchId !== conv.branch_id) {
+    if (staff.role !== 'ADMIN' && conv.branch_id !== 'default' && staff.branchId !== conv.branch_id) {
       throw createError({ statusCode: 403, message: 'Fuera de tu sede' });
     }
     sender = 'staff';

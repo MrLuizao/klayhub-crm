@@ -5,13 +5,13 @@ import type { AiPilotConfig, AiPilotSimulationResult } from '#shared/types';
 import { getBusinessFeatures } from '../config';
 import { db } from '../db';
 import { getAiPilotConfig, isWithinPilotSchedule } from './config';
+import type { GeminiFunctionDeclaration } from './gym-adapter';
 import {
-  executeGymTool,
-  getBusinessSnapshot,
-  getGymToolDeclarations,
+  executePadelTool,
+  getPadelSnapshot,
+  getPadelToolDeclarations,
   todayCDMX,
-  type GeminiFunctionDeclaration,
-} from './gym-adapter';
+} from './padel-adapter';
 
 const GEMINI_MODELS = process.env.GEMINI_MODEL
   ? [process.env.GEMINI_MODEL]
@@ -105,30 +105,19 @@ function toneInstruction(tone: AiPilotConfig['tone']): string {
   if (tone === 'directo') {
     return 'Usa un tono muy conciso, práctico y directo al punto (máximo 2-3 frases).';
   }
-  return 'Usa un tono ejecutivo, amable y profesional, acorde a un gimnasio premium.';
+  return 'Usa un tono ejecutivo, amable y profesional, acorde a un club de pádel de primer nivel.';
 }
 
 async function buildSystemInstruction(
   cfg: AiPilotConfig,
   contactInfo: { name: string; branchId?: string | null },
 ): Promise<string> {
-  const snapshot = await getBusinessSnapshot();
-  const branchesText = snapshot.branches
+  const snapshot = await getPadelSnapshot();
+  const courtsText = snapshot.courts
     .map(
-      (b) =>
-        `- ${b.name} (id: ${b.id}, estado: ${b.status}, aforo: ${b.currentCapacity}/${b.maxCapacity}${b.schedule ? `, horario: ${b.schedule}` : ''})`,
+      (c) =>
+        `- ${c.name} (id: ${c.id}, tipo: ${c.type === 'indoor' ? 'Techada' : 'Al aire libre'}, $${c.pricePerHour} MXN/h, capacidad: ${c.capacity} jugadores)`,
     )
-    .join('\n');
-  const classesText = snapshot.classes
-    .map((c) => {
-      const perBranch = c.branchSchedules.length
-        ? c.branchSchedules.map((bs) => `${bs.branchId}: ${bs.time}${bs.room ? ` (${bs.room})` : ''}`).join(', ')
-        : c.time;
-      return `- ${c.name} (id: ${c.id}, coach: ${c.coach}, horario: ${perBranch}, cupo: ${c.capacity})`;
-    })
-    .join('\n');
-  const plansText = snapshot.plans
-    .map((p) => `- ${p.name}: $${p.price} MXN/mes (${p.features.slice(0, 3).join(', ')})`)
     .join('\n');
   const faqsText = cfg.faqs.map((f) => `P: ${f.q}\nR: ${f.a}`).join('\n\n');
 
@@ -136,28 +125,29 @@ async function buildSystemInstruction(
 Hoy es ${todayCDMX()} (zona horaria America/Mexico_City).
 ${toneInstruction(cfg.tone)}
 
+Datos oficiales de Punto 30:
+- Ubicación: Entre Condado del Valle y Dreams Lagoons Foresta, Metepec, Estado de México.
+- Horario de atención: Lunes a sábado de 7:00 a 11:00 a. m. y de 4:00 a 8:00 p. m. (domingos cerrado para tours).
+- Teléfono / WhatsApp: +52 (722) 183 2229 · Correo: hola@punto30.com.mx.
+
 Reglas estrictas:
-- NUNCA menciones ni insinúes que eres una IA, un bot o un asistente virtual. Habla siempre con naturalidad como parte del equipo de recepción del gimnasio.
+- NUNCA menciones ni insinúes que eres una IA, un bot o un asistente virtual. Habla siempre con naturalidad como parte del equipo de recepción de Punto 30.
 - NUNCA uses guion largo (—). Usa punto, dos puntos o guion simple (-).
 - Responde de forma breve y clara (idealmente 2 a 4 líneas, sin bloques largos de markdown).
-- NUNCA inventes precios, aforos ni cupos de clases. Usa check_branch_occupancy para aforo en vivo, check_class_availability para cupo real de clases y get_on_duty_trainers para saber qué coaches están en turno o sus especialidades.
-- Si el socio quiere reservar una clase, primero identifica la clase exacta del catálogo y la fecha (máximo 8 días adelante; si dice "hoy" o "mañana", calcula la fecha YYYY-MM-DD a partir de hoy). Verifica disponibilidad con check_class_availability y, cuando el socio confirme o pida agendarla directamente, llama a book_class_for_member. Si book_class_for_member devuelve error (ej. membresía vencida, cupo lleno o clase ya terminada), explícalo con amabilidad y claridad.
-- Si el socio pide hablar con un gerente, asesor o persona real, expresa una queja, problema de cobro/membresía o algo que no puedes resolver con certeza, llama SIEMPRE a escalate_to_human y dile amablemente que enseguida lo atiende un compañero de recepción.
+- NUNCA inventes precios ni horarios. Usa check_court_availability para consultar disponibilidad y tarifas en vivo de Firestore (máximo ${snapshot.bookingWindowDays} días adelante; si el usuario dice "hoy" o "mañana", calcula la fecha YYYY-MM-DD a partir de hoy).
+- Para dudas de Academia Punto 30 (planes mensuales de 4, 8, 12 o 25 clases, inscripción de $600 bonificada en la 2a mensualidad) o Clases personalizadas (1, 2 o 3 personas), usa get_academy_info.
+- Si el usuario quiere reservar cancha desde el chat, verifica disponibilidad con check_court_availability, pide los datos obligatorios faltantes (cancha, fecha, hora de inicio, duración, nombre completo, correo y teléfono de 10 dígitos) y llama a create_court_booking. Entrega el folio P30-XXXXXX, el monto del anticipo, indica explícitamente que si no se realiza el pago en los próximos 10 minutos el apartado se cancela automáticamente, aclara que recibirá la confirmación por correo electrónico y aquí mismo en el chat al completar el pago, y coloca la URL exacta de checkoutUrl en su propia línea sin formato markdown.
+- Si el usuario quiere agendar una visita guiada al club, pide fecha (lunes a sábado), nombre, correo y teléfono (10 dígitos) y confirma con schedule_tour (devuelve folio TOUR-XXXXXX).
+- Si el usuario pide pagar con tarjeta en línea, facturación, cancelar o reembolsar una reserva, expresa una queja, pide hablar con una persona/asesor/gerente o tiene algo que no puedes resolver con certeza, llama SIEMPRE a escalate_to_human y dile amablemente que enseguida lo atiende un compañero de recepción.
 
 Instrucciones del negocio:
 ${cfg.customInstructions}
 
-Socio actual:
-- Nombre: ${contactInfo.name}${contactInfo.branchId ? ` · Sede: ${contactInfo.branchId}` : ''}
+Visitante actual:
+- Nombre: ${contactInfo.name}
 
-Sedes activas:
-${branchesText || '(Sin sedes cargadas)'}
-
-Clases grupales activas:
-${classesText || '(Sin clases cargadas)'}
-
-Membresías activas:
-${plansText || '(Sin planes cargados)'}
+Canchas activas (Firestore):
+${courtsText || '(Sin canchas cargadas)'}
 
 Preguntas frecuentes:
 ${faqsText || '(Sin FAQs adicionales)'}`;
@@ -168,10 +158,11 @@ export async function generateAiPilotReply(opts: {
   cfg: AiPilotConfig;
   history: Array<{ sender: 'member' | 'staff' | 'ai'; text: string }>;
   contact: { name: string; branchId?: string | null; memberId?: string | null };
+  conversationId?: string;
   dryRun?: boolean;
 }): Promise<AiPilotSimulationResult> {
   const systemInstruction = await buildSystemInstruction(opts.cfg, opts.contact);
-  const declarations = getGymToolDeclarations(opts.cfg);
+  const declarations = getPadelToolDeclarations(opts.cfg);
 
   const contents: GeminiContent[] = opts.history.slice(-12).map((m) => ({
     role: m.sender === 'member' ? 'user' : 'model',
@@ -204,9 +195,8 @@ export async function generateAiPilotReply(opts: {
       const fnArgs = fnCallPart.functionCall.args ?? {};
       toolsUsed.push({ name: fnName, args: fnArgs });
 
-      const exec = await executeGymTool(fnName, fnArgs, {
-        branchId: opts.contact.branchId,
-        memberId: opts.contact.memberId,
+      const exec = await executePadelTool(fnName, fnArgs, {
+        conversationId: opts.conversationId,
         dryRun: opts.dryRun,
       });
 
@@ -327,6 +317,7 @@ export async function runAiPilotTurn(conversationId: string): Promise<void> {
         branchId: conv.branch_id ? String(conv.branch_id) : null,
         memberId: conv.member_id ? String(conv.member_id) : null,
       },
+      conversationId,
       dryRun: false,
     });
 

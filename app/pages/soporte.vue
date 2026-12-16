@@ -171,7 +171,7 @@ function selectConversation(id: string): void {
       prevCount = messages.value.length;
 
       // Marcar como leídos en el server
-      void $api(`/api/support/${id}/messages`);
+      void $api(`/api/support/${id}/messages`).catch(() => {});
     },
     (err) => {
       console.error('[Soporte] messages onSnapshot error:', err);

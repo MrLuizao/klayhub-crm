@@ -25,14 +25,15 @@ export default defineEventHandler(async (event) => {
     .sort((a, b) => String(a.slot_time).localeCompare(String(b.slot_time)))
     .map((b) => ({
       id: b.id,
+      folio: b.folio ?? '',
       date,
       time: b.slot_time,
       minutes: b.duration_minutes ?? 60,
       userId: b.user_id ?? '',
-      memberName: b.member_name ?? '',
+      memberName: b.member_name ?? b.guest_name ?? '',
       status: b.status,
-      price: b.price ?? 0,
-      deposit: b.deposit ?? 0,
-      balance: b.balance ?? 0,
+      price: b.price ?? b.total_mxn ?? 0,
+      deposit: b.deposit ?? b.deposit_mxn ?? 0,
+      balance: b.balance ?? b.balance_mxn ?? 0,
     }));
 });

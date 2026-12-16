@@ -32,7 +32,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 export const ROLE_ROUTES: Record<StaffRole, string[]> = {
   ADMIN: ['*'],
   MANAGER: ['*'],
-  RECEPTIONIST: ['/', '/recepcion', '/clientes', '/canchas', '/instructores', '/membresias', '/recompensas', '/soporte', '/legal', '/anuncia'],
+  RECEPTIONIST: ['/', '/recepcion', '/clientes', '/canchas', '/reservaciones', '/instructores', '/membresias', '/recompensas', '/soporte', '/legal', '/anuncia'],
 };
 
 export const ROLE_HOME: Record<StaffRole, string> = {

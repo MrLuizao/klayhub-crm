@@ -332,6 +332,19 @@ export default defineEventHandler(async (event) => {
       });
     } else if (stripeEvent.type === 'checkout.session.completed') {
       const session = stripeEvent.data.object as Stripe.Checkout.Session;
+      const bookingId = session.metadata?.booking_id;
+      if (bookingId && session.payment_status === 'paid') {
+        await confirmBookingPaid({
+          bookingId,
+          paymentIntentId:
+            typeof session.payment_intent === 'string'
+              ? session.payment_intent
+              : session.id,
+          amountCentavos: Number(session.amount_total ?? 0),
+          chargeId: null,
+          receiptUrl: null,
+        });
+      }
       const orderId = session.metadata?.ad_order_id;
       if (orderId && session.payment_status === 'paid') {
         await fulfillAdOrder({

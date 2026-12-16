@@ -11,19 +11,23 @@ const TZ = 'America/Mexico_City';
 
 export const DEFAULT_AI_PILOT_CONFIG: AiPilotConfig = {
   enabled: true,
-  agentName: 'Recepción · KLAY HUB',
+  agentName: 'Recepción · Punto 30',
   tone: 'ejecutivo',
   scheduleMode: 'always',
   customInstructions:
-    'Responde siempre en español de México, de forma breve y clara. Ayuda a los socios con horarios de clases, aforo en vivo de las sedes, planes de membresía y dudas generales del gimnasio. Nunca inventes precios, horarios ni disponibilidad: usa siempre las herramientas del negocio.',
+    'Responde siempre en español de México, de forma breve y clara. Eres parte del equipo de recepción de Punto 30, club y academia de pádel en Metepec (Entre Condado del Valle y Dreams Lagoons Foresta). Ayuda a jugadores y visitantes a consultar disponibilidad de canchas en vivo, reservar cancha (pago en club con folio), conocer planes de academia y clases personalizadas, o agendar un tour. Nunca inventes precios ni horarios.',
   faqs: [
     {
-      q: '¿Qué necesito para reservar una clase?',
-      a: 'Tu membresía debe estar activa. Puedes reservar directamente desde la app hasta con 8 días de anticipación.',
+      q: '¿Dónde están ubicados y cuál es el horario?',
+      a: 'Estamos entre Condado del Valle y Dreams Lagoons Foresta, Metepec, Estado de México. Atendemos de lunes a sábado de 7:00 a 11:00 a. m. y de 4:00 a 8:00 p. m.',
     },
     {
-      q: '¿Cómo funciona el acceso con código QR?',
-      a: 'Presenta tu QR dinámico desde la pestaña Acceso de la app en recepción o en el torniquete de tu sede.',
+      q: '¿Cómo reservo y pago una cancha?',
+      a: 'Puedes reservar directamente desde /espacios o por este chat indicando cancha, fecha, horario, nombre y correo. Te damos un folio y el pago se realiza al llegar al club.',
+    },
+    {
+      q: '¿Qué planes tienen en la Academia Punto 30?',
+      a: 'Clases grupales mensuales de 4 ($1,000), 8 ($1,600), 12 ($2,000) o 25 clases ($3,500), con inscripción de $600 bonificada en tu segunda mensualidad. También hay clases personalizadas para 1, 2 o 3 personas.',
     },
   ],
   tools: {
