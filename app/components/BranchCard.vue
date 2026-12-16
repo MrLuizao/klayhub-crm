@@ -99,7 +99,7 @@ const barColor = computed(() => {
           type="button"
           :disabled="canAdjust === false || working"
           title="Fijar aforo manualmente"
-          class="cursor-pointer rounded-md px-1 -mx-1 text-left transition enabled:hover:bg-white/5 disabled:cursor-default"
+          class="cursor-pointer rounded-md px-1 -mx-1 text-left transition enabled:hover:bg-surface-elevated disabled:cursor-default"
           @click="openSet"
         >
           <span
@@ -151,7 +151,7 @@ const barColor = computed(() => {
 
     <div v-if="canAdjust !== false" class="mt-4 flex items-center gap-2">
       <button
-        class="flex h-8 w-8 items-center justify-center rounded-lg border border-stroke bg-white/5 text-text-muted transition hover:border-accent/50 hover:text-text-primary disabled:opacity-40"
+        class="flex h-8 w-8 items-center justify-center rounded-lg border border-stroke bg-surface-elevated text-text-muted transition hover:border-accent/50 hover:text-text-primary disabled:opacity-40"
         :disabled="working || branch.currentCapacity <= 0"
         title="Registrar salida manual"
         @click="emit('adjust', -1)"

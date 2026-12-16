@@ -13,6 +13,8 @@ export interface OpenHours {
   close: string; // HH:MM
 }
 
+export type CheckinMode = 'bookings' | 'members' | 'both';
+
 export interface ClubConfig {
   openHours: Record<DayKey, OpenHours | null>;
   /// Duración por defecto del slot (min) — ajustable; cada cancha puede sobreescribirla.
@@ -23,6 +25,8 @@ export interface ClubConfig {
   depositPercent: number;
   /// Minutos que se retiene un slot mientras se completa el pago.
   holdMinutes: number;
+  /// Modo de lectura en /recepcion: reservas online, socios o ambos.
+  checkinMode?: CheckinMode;
 }
 
 export interface CourtBlock {
@@ -75,6 +79,7 @@ export const DEFAULT_CLUB: ClubConfig = {
   bookingWindowDays: 8,
   depositPercent: 50,
   holdMinutes: 10,
+  checkinMode: 'bookings',
 };
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -143,6 +148,13 @@ export function clampSlotMinutes(v: unknown, fallback: number): number {
   return Number.isFinite(n) && n >= 15 && n <= 240 ? n : fallback;
 }
 
+function sanitizeCheckinMode(v: unknown): CheckinMode {
+  if (v === 'members' || v === 'both' || v === 'bookings') return v;
+  const env = process.env.CHECKIN_MODE;
+  if (env === 'members' || env === 'both' || env === 'bookings') return env;
+  return 'bookings';
+}
+
 export async function getClubConfig(): Promise<ClubConfig> {
   const data = (await db().collection('config').doc('club').get()).data() ?? {};
   const openHours = { ...DEFAULT_CLUB.openHours };
@@ -161,6 +173,7 @@ export async function getClubConfig(): Promise<ClubConfig> {
     ),
     depositPercent: num(data.deposit_percent, DEFAULT_CLUB.depositPercent, 0, 100),
     holdMinutes: Math.round(num(data.hold_minutes, DEFAULT_CLUB.holdMinutes, 1, 60)),
+    checkinMode: sanitizeCheckinMode(data.checkin_mode),
   };
 }
 

@@ -184,11 +184,11 @@ const branchesGridClass = computed(() =>
           class="animate-pulse rounded-2xl border border-stroke bg-surface p-5"
         >
           <div class="flex items-start justify-between">
-            <div class="h-3 w-20 rounded bg-white/5" />
-            <div class="h-8 w-8 rounded-xl bg-white/5" />
+            <div class="h-3 w-20 rounded bg-surface-elevated" />
+            <div class="h-8 w-8 rounded-xl bg-surface-elevated" />
           </div>
-          <div class="mt-4 h-8 w-16 rounded bg-white/5" />
-          <div class="mt-3 h-6 w-full rounded bg-white/5" />
+          <div class="mt-4 h-8 w-16 rounded bg-surface-elevated" />
+          <div class="mt-3 h-6 w-full rounded bg-surface-elevated" />
         </div>
       </template>
       <StatCard
@@ -223,16 +223,16 @@ const branchesGridClass = computed(() =>
           >
             <div class="flex items-start justify-between">
               <div class="space-y-2">
-                <div class="h-4 w-24 rounded bg-white/5" />
-                <div class="h-3 w-32 rounded bg-white/5" />
+                <div class="h-4 w-24 rounded bg-surface-elevated" />
+                <div class="h-3 w-32 rounded bg-surface-elevated" />
               </div>
-              <div class="h-5 w-14 rounded-full bg-white/5" />
+              <div class="h-5 w-14 rounded-full bg-surface-elevated" />
             </div>
-            <div class="mt-4 h-7 w-16 rounded bg-white/5" />
-            <div class="mt-2 h-2 rounded-full bg-white/5" />
+            <div class="mt-4 h-7 w-16 rounded bg-surface-elevated" />
+            <div class="mt-2 h-2 rounded-full bg-surface-elevated" />
             <div class="mt-4 flex gap-2">
-              <div class="h-8 w-8 rounded-lg bg-white/5" />
-              <div class="h-8 w-8 rounded-lg bg-white/5" />
+              <div class="h-8 w-8 rounded-lg bg-surface-elevated" />
+              <div class="h-8 w-8 rounded-lg bg-surface-elevated" />
             </div>
           </div>
         </template>

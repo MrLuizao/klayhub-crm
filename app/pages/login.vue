@@ -160,7 +160,7 @@ async function submit(): Promise<void> {
           </p>
 
           <button type="submit" :disabled="submitting"
-            class="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6d5df1] via-[#8b5cf6] to-[#ec4899] py-3.5 text-xs font-black uppercase tracking-[0.2em] text-white transition hover:opacity-95 disabled:opacity-50">
+            class="logo-gradient-bg group flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-black uppercase tracking-[0.2em] text-white transition hover:opacity-95 disabled:opacity-50">
             {{ submitting ? 'Ingresando…' : 'Ingresar al panel' }}
             <ArrowRight v-if="!submitting" class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </button>
@@ -190,35 +190,35 @@ async function submit(): Promise<void> {
           <div
             class="absolute inset-0 [background-image:radial-gradient(rgba(248,250,252,0.13)_1px,transparent_1.6px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_65%_40%,black_25%,transparent_75%)]" />
           <div
-            class="absolute -right-32 top-1/4 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-[#6d5df1]/25 via-[#8b5cf6]/15 to-[#ec4899]/20 blur-[110px]" />
+            class="absolute -right-32 top-1/4 h-[480px] w-[480px] rounded-full bg-accent/15 blur-[110px]" />
           <div
-            class="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_90%,rgba(109,93,241,0.18),transparent_55%)]" />
+            class="absolute inset-0 bg-accent/5" />
         </div>
         <!-- Escena: bars (aforo/actividad) -->
         <div v-else-if="s.scene === 'bars'" class="absolute inset-0 bg-[#0c0c14]">
           <div class="absolute inset-x-0 bottom-0 flex items-end gap-5 px-16 opacity-90">
             <div v-for="(h, j) in [35, 60, 42, 78, 55, 90, 66, 48, 84, 38, 70, 58]" :key="j" class="flex-1 rounded-t-md"
               :class="j === 5
-                ? 'bg-gradient-to-t from-[#6d5df1] via-[#8b5cf6] to-[#ec4899] shadow-lg shadow-violet-500/30'
+                ? 'logo-gradient-bg'
                 : 'bg-surface'
                 " :style="{ height: `${h * 4}px` }" />
           </div>
           <div class="absolute inset-0 bg-gradient-to-t from-transparent via-transparent to-[#0c0c14]/70" />
-          <div class="absolute -left-24 top-0 h-[400px] w-[400px] rounded-full bg-[#8b5cf6]/15 blur-[100px]" />
+          <div class="absolute -left-24 top-0 h-[400px] w-[400px] rounded-full bg-accent/15 blur-[100px]" />
         </div>
         <!-- Escena: beam (push/difusión) -->
         <div v-else class="absolute inset-0 bg-[#0c0c14]">
           <div
-            class="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#6d5df1]/30 to-[#ec4899]/30 blur-[70px]" />
+            class="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/20 blur-[70px]" />
           <div v-for="r in 3" :key="r"
-            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#8b5cf6]/30"
+            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-accent/30"
             :style="{
               width: `${160 + r * 150}px`,
               height: `${160 + r * 150}px`,
               opacity: 0.5 - r * 0.13,
             }" />
           <div
-            class="absolute inset-0 [background-image:linear-gradient(rgba(109,93,241,0.15)_1px,transparent_1px),linear-gradient(90deg,rgba(109,93,241,0.15)_1px,transparent_1px)] [background-size:60px_60px] opacity-40" />
+            class="absolute inset-0 [background-image:linear-gradient(rgba(37,99,235,0.15)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,0.15)_1px,transparent_1px)] [background-size:60px_60px] opacity-40" />
         </div>
 
         <div class="absolute inset-0 bg-gradient-to-t from-base/80 via-transparent to-base/40" />
@@ -242,7 +242,7 @@ async function submit(): Promise<void> {
       <!-- Controles: barra de progreso + flechas -->
       <div class="absolute bottom-8 right-10 flex items-center gap-4 xl:right-14">
         <div class="h-px w-16 overflow-hidden bg-stroke">
-          <div :key="slideTick" class="h-full bg-gradient-to-r from-[#6d5df1] via-[#8b5cf6] to-[#ec4899]"
+          <div :key="slideTick" class="logo-gradient-bg h-full"
             :style="{ animation: `slide-progress ${SLIDE_MS}ms linear forwards` }" />
         </div>
         <button type="button" aria-label="Anterior" class="text-text-muted transition hover:text-text-primary"
@@ -261,7 +261,7 @@ async function submit(): Promise<void> {
       class="pointer-events-none fixed inset-0 z-50 -translate-x-full bg-base transition-transform duration-700 ease-[cubic-bezier(0.7,0,0.25,1)]"
       :class="leaving && 'translate-x-0'">
       <div
-        class="absolute inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(ellipse_at_50%_100%,rgba(109,93,241,0.22),rgba(236,72,153,0.12),transparent_60%)]" />
+        class="absolute inset-x-0 bottom-0 h-2/3 bg-accent/10 blur-3xl" />
     </div>
   </div>
 </template>

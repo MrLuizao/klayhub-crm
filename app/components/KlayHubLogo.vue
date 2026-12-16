@@ -40,11 +40,45 @@ const tagSizes = {
 
 <template>
   <div class="flex items-center gap-3">
+    <div
+      v-if="showIcon"
+      class="logo-gradient-bg flex shrink-0 items-center justify-center text-white"
+      :class="iconSizes[size]"
+      aria-hidden="true"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 32 32"
+        fill="none"
+        class="h-full w-full"
+      >
+        <circle
+          cx="16"
+          cy="16"
+          r="11"
+          stroke="currentColor"
+          stroke-width="2.2"
+        />
+        <path
+          d="M8.5 8A10.5 10.5 0 0 1 8.5 24"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M23.5 8A10.5 10.5 0 0 0 23.5 24"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    </div>
+
     <!-- Wordmark -->
     <div v-if="!iconOnly" class="min-w-0">
       <div class="flex items-baseline leading-none">
         <span
-          class="font-black tracking-tight text-white uppercase"
+          class="font-black tracking-tight text-text-primary uppercase"
           :class="textSizes[size]"
         >
           KLAY<span class="logo-gradient-text font-black">HUB</span>

@@ -14,17 +14,46 @@ const REASON_LABELS: Record<string, string> = {
   ALREADY_CHECKED_IN: 'Ya registró entrada',
   NO_ACTIVE_BOOKING: 'Sin reserva confirmada vigente en esta sede',
   BRANCH_CLOSED: 'La sede está cerrada',
+  BOOKING_NOT_FOUND: 'Reserva no encontrada',
+  BOOKING_NOT_CONFIRMED: 'La reserva aún no tiene anticipo confirmado',
+  BOOKING_WRONG_DATE: 'Esta reserva corresponde a otra fecha',
+  BOOKING_ALREADY_CHECKED_IN: 'Esta reserva ya registró su entrada',
+  MEMBER_CHECKIN_DISABLED: 'Check-in de socios deshabilitado (modo reservas online)',
+  BOOKING_CHECKIN_DISABLED: 'Check-in de reservas deshabilitado (modo socios)',
 };
 
 export const EXPIRING_MESSAGE = 'Membresía por vencer';
 
 type ParsedScan =
+  | { mode: 'booking_qr'; bookingId: string; folio: string; sig: string }
+  | { mode: 'booking_folio'; folio: string }
   | { mode: 'signed'; uid: string; ts: number; sig: string }
   | { mode: 'plain'; code: string };
 
 function parseScan(raw: string): ParsedScan {
   try {
-    const parsed = JSON.parse(raw) as { uid?: unknown; ts?: unknown; sig?: unknown };
+    const parsed = JSON.parse(raw) as {
+      type?: unknown;
+      bid?: unknown;
+      folio?: unknown;
+      uid?: unknown;
+      ts?: unknown;
+      sig?: unknown;
+    };
+    if (
+      parsed &&
+      parsed.type === 'booking' &&
+      typeof parsed.bid === 'string' &&
+      typeof parsed.folio === 'string' &&
+      typeof parsed.sig === 'string'
+    ) {
+      return {
+        mode: 'booking_qr',
+        bookingId: parsed.bid,
+        folio: parsed.folio,
+        sig: parsed.sig,
+      };
+    }
     if (
       parsed &&
       typeof parsed.uid === 'string' &&
@@ -34,7 +63,11 @@ function parseScan(raw: string): ParsedScan {
       return { mode: 'signed', uid: parsed.uid, ts: parsed.ts, sig: parsed.sig };
     }
   } catch {
-    // Contenido no-JSON: UID o número de socio en texto plano (lector USB).
+    // Contenido no-JSON: folio P30-* o número de socio en texto plano (lector USB).
+  }
+  const upper = raw.trim().toUpperCase();
+  if (/^P30-[A-Z0-9]+$/.test(upper)) {
+    return { mode: 'booking_folio', folio: upper };
   }
   return { mode: 'plain', code: raw };
 }
@@ -86,6 +119,28 @@ export function useCheckIns(branchId: MaybeRefOrGetter<string>) {
   async function dispatch(code: string): Promise<CheckInResult> {
     const parsed = parseScan(code);
     const branch = toValue(branchId);
+    if (parsed.mode === 'booking_qr') {
+      return $api<CheckInResult>('/api/checkin', {
+        method: 'POST',
+        body: {
+          method: 'booking_qr' as const,
+          bookingId: parsed.bookingId,
+          folio: parsed.folio,
+          signature: parsed.sig,
+          branchId: branch,
+        },
+      });
+    }
+    if (parsed.mode === 'booking_folio') {
+      return $api<CheckInResult>('/api/checkin', {
+        method: 'POST',
+        body: {
+          method: 'booking_qr' as const,
+          folio: parsed.folio,
+          branchId: branch,
+        },
+      });
+    }
     return $api<CheckInResult>('/api/checkin', {
       method: 'POST',
       body:

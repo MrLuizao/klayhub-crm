@@ -336,7 +336,7 @@ onMounted(async () => {
 
               <!-- Notification banner -->
               <div
-                class="mt-5 rounded-2xl border border-white/10 bg-surface/80 p-2.5 shadow-lg backdrop-blur"
+                class="mt-5 rounded-2xl border border-stroke bg-surface/80 p-2.5 shadow-lg backdrop-blur"
               >
                 <div class="flex items-start gap-2">
                   <div

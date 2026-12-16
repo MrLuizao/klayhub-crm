@@ -515,7 +515,7 @@ onMounted(async () => {
                   <span
                     v-for="planId in coupon.planIds"
                     :key="planId"
-                    class="rounded-full bg-white/5 px-2 py-0.5 text-[9px] font-bold text-text-muted"
+                    class="rounded-full bg-surface-elevated px-2 py-0.5 text-[9px] font-bold text-text-muted"
                   >
                     {{ planLabel(planId) }}
                   </span>

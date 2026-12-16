@@ -17,7 +17,10 @@ import {
   Medal,
   Megaphone,
   MessageCircle,
+  Moon,
   ScanLine,
+  ShoppingBag,
+  Sun,
   Users,
   X,
 } from '@lucide/vue';
@@ -26,6 +29,11 @@ import type { Branch } from '#shared/types';
 import type { StaffRole } from '~/composables/useAuth';
 
 const route = useRoute();
+const colorMode = useColorMode();
+const isDark = computed(() => colorMode.value === 'dark');
+function toggleTheme(): void {
+  colorMode.preference = isDark.value ? 'light' : 'dark';
+}
 const { session, logout } = useAuth();
 const { unreadCount, lastAlert, start, dismissAlert } = useSupportUnread();
 
@@ -136,6 +144,12 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
         to: '/reservaciones',
         label: 'Reservaciones',
         icon: CalendarCheck,
+        roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
+      },
+      {
+        to: '/pos',
+        label: 'Punto de Venta',
+        icon: ShoppingBag,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {
@@ -287,15 +301,15 @@ onMounted(() => {
               class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition"
               :class="
                 route.path === item.to
-                  ? 'bg-gradient-to-r from-violet-500/15 to-pink-500/10 text-white font-bold border-l-2 border-violet-500 shadow-sm'
-                  : 'text-text-muted hover:bg-white/5 hover:text-text-primary'
+                  ? 'text-text-primary font-bold'
+                  : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary'
               "
             >
               <span
                 class="h-4 w-1 rounded-full"
                 :class="
                   route.path === item.to
-                    ? 'bg-gradient-to-b from-[#6d5df1] to-[#ec4899]'
+                    ? 'logo-gradient-bg'
                     : 'bg-transparent'
                 "
               />
@@ -315,7 +329,7 @@ onMounted(() => {
       <div class="border-t border-stroke px-4 py-4">
         <div class="flex items-center gap-3">
           <div
-            class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#6d5df1]/30 via-[#8b5cf6]/20 to-[#ec4899]/30 text-[11px] font-black text-white border border-white/10"
+            class="flex h-9 w-9 items-center justify-center rounded-full bg-surface-elevated text-[11px] font-black text-text-primary border border-stroke"
           >
             {{ (session?.name ?? 'ST').slice(0, 2).toUpperCase() }}
           </div>
@@ -328,7 +342,7 @@ onMounted(() => {
             </p>
           </div>
           <button
-            class="rounded-lg p-1.5 text-text-dim transition hover:bg-white/5 hover:text-accent"
+            class="rounded-lg p-1.5 text-text-dim transition hover:bg-surface-elevated hover:text-accent"
             title="Cerrar sesión"
             @click="logoutConfirmOpen = true"
           >
@@ -356,6 +370,16 @@ onMounted(() => {
             {{ ROLE_LABELS[session?.role ?? 'RECEPTIONIST']
             }}{{ session?.branchName ? ` · ${session.branchName}` : '' }}
           </span>
+          <button
+            type="button"
+            class="flex items-center justify-center rounded-xl border border-stroke bg-surface-elevated/60 p-2 text-text-muted transition hover:text-text-primary"
+            :title="isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            :aria-label="isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            @click="toggleTheme"
+          >
+            <Sun v-if="isDark" class="h-4 w-4" />
+            <Moon v-else class="h-4 w-4" />
+          </button>
           <button
             class="flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-400/10 px-3.5 py-2 text-[10px] font-black uppercase tracking-widest text-red-400 transition hover:bg-red-400/20"
             :title="
@@ -523,7 +547,7 @@ onMounted(() => {
       :class="signingOut && 'translate-x-0'"
     >
       <div
-        class="absolute inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(ellipse_at_50%_100%,rgba(109,93,241,0.22),rgba(236,72,153,0.12),transparent_60%)]"
+        class="absolute inset-x-0 bottom-0 h-2/3 bg-accent/10 blur-3xl"
       />
     </div>
   </div>

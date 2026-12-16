@@ -1544,7 +1544,7 @@ async function removeAd(): Promise<void> {
               }}
             </p>
             <p class="text-[11px] text-text-dim mt-0.5">
-              Nueva vigencia: <strong class="text-white">{{ formatFullDay(new Date(`${editForm.endsAt}T23:59:59`).getTime()) }}</strong> (+{{ editExtensionWeeks }} semana{{ editExtensionWeeks > 1 ? 's' : '' }}).
+              Nueva vigencia: <strong class="text-text-primary">{{ formatFullDay(new Date(`${editForm.endsAt}T23:59:59`).getTime()) }}</strong> (+{{ editExtensionWeeks }} semana{{ editExtensionWeeks > 1 ? 's' : '' }}).
               Para mantener la integridad contable, registra el cobro en recepción o la justificación obligatoria.
             </p>
           </div>
@@ -1599,7 +1599,7 @@ async function removeAd(): Promise<void> {
                   type="number"
                   min="1"
                   step="50"
-                  class="w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-white outline-none transition focus:border-emerald-400"
+                  class="w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-text-primary outline-none transition focus:border-emerald-400"
                 />
               </div>
 
@@ -1767,7 +1767,7 @@ async function removeAd(): Promise<void> {
             </div>
 
             <div class="mt-2 flex items-center justify-between text-[11px] font-semibold text-text-muted bg-surface/50 p-2.5 rounded-lg border border-stroke">
-              <span>Nueva fecha de término: <strong class="text-white">{{ formatFullDay(calculatedEndsAtMs) }}</strong></span>
+              <span>Nueva fecha de término: <strong class="text-text-primary">{{ formatFullDay(calculatedEndsAtMs) }}</strong></span>
               <span class="text-accent font-black">Tarifa base: ${{ calculatedSuggestedAmount.toLocaleString('es-MX') }} MXN</span>
             </div>
           </div>
@@ -1822,7 +1822,7 @@ async function removeAd(): Promise<void> {
                   type="number"
                   min="1"
                   step="50"
-                  class="w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-white outline-none transition focus:border-emerald-400"
+                  class="w-full rounded-xl border border-stroke bg-base px-3 py-2 text-sm font-black text-text-primary outline-none transition focus:border-emerald-400"
                 />
               </div>
 

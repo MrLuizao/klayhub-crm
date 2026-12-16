@@ -22,6 +22,10 @@ No existe `brand_id` operativo; el branding vive en `/config/brand`.
 Timezone del negocio: `America/Mexico_City` — todas las fechas de
 ocurrencia (`slot_date`, dailyStats) se calculan en esa TZ.
 
+## 🎨 Sistema de diseño y reglas UX/UI (Spectra Light & Dark)
+
+Toda nueva vista o componente debe respetar el estándar **Spectra (Light & Dark)** documentado en [docs/UX_RULES.md](docs/UX_RULES.md) (`bg-base`, `bg-surface`, `border-stroke`, `.spectra-card`, `.spectra-tabs`, `tabular-nums`, sin colores hex fijos).
+
 ## ⚡ Regla de Oro de Agilidad y Pruebas
 
 - **NO ejecutar pruebas unitarias (`npm test`, `vitest`, etc.) de forma automática**: Las pruebas solo se realizan **cuando el usuario lo indique expresamente**. No correr suites de prueba ni análisis pesados por iniciativa propia.

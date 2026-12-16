@@ -30,7 +30,7 @@ const trendClasses = computed(() =>
       </div>
       <div
         v-if="props.icon"
-        class="rounded-xl border border-stroke bg-white/5 p-2 text-text-muted"
+        class="rounded-xl border border-stroke bg-surface-elevated p-2 text-text-muted"
       >
         <component :is="props.icon" class="h-4 w-4" />
       </div>

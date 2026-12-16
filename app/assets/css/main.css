@@ -2,36 +2,61 @@
 @import "@nuxt/ui";
 
 @theme {
-  --color-base: #08080d;
-  --color-surface: #0f0f17;
-  --color-stroke: #1c1b29;
-  --color-accent: #8b5cf6;
-  --color-logo-indigo: #6d5df1;
-  --color-logo-violet: #8b5cf6;
-  --color-logo-pink: #ec4899;
-  --color-text-primary: #f8fafc;
-  --color-text-muted: #94a3b8;
-  --color-text-dim: #64748b;
+  --color-base: var(--spectra-base);
+  --color-surface: var(--spectra-surface);
+  --color-surface-elevated: var(--spectra-surface-elevated);
+  --color-stroke: var(--spectra-stroke);
+  --color-accent: var(--spectra-accent);
+  --color-logo-indigo: #1e3a8a;
+  --color-logo-violet: #1d4ed8;
+  --color-logo-pink: #2563eb;
+  --color-text-primary: var(--spectra-text-primary);
+  --color-text-muted: var(--spectra-text-muted);
+  --color-text-dim: var(--spectra-text-dim);
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme static {
-  --color-accent-50: #faf8ff;
-  --color-accent-100: #f3efff;
-  --color-accent-200: #e8e0ff;
-  --color-accent-300: #d4c4fd;
-  --color-accent-400: #b59cf8;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #7c46eb;
-  --color-accent-700: #6d35d6;
-  --color-accent-800: #5a2bb3;
-  --color-accent-900: #4b2493;
-  --color-accent-950: #1e0d42;
+  --color-accent-50: #eff6ff;
+  --color-accent-100: #dbeafe;
+  --color-accent-200: #bfdbfe;
+  --color-accent-300: #93c5fd;
+  --color-accent-400: #60a5fa;
+  --color-accent-500: #2563eb;
+  --color-accent-600: #1d4ed8;
+  --color-accent-700: #1e40af;
+  --color-accent-800: #1e3a8a;
+  --color-accent-900: #172554;
+  --color-accent-950: #0f172a;
 }
 
 :root {
+  color-scheme: light;
+  --spectra-base: #f4f5f9;
+  --spectra-surface: #ffffff;
+  --spectra-surface-elevated: #eceef5;
+  --spectra-stroke: #e2e5ef;
+  --spectra-accent: #1d4ed8;
+  --spectra-brand-fill: #1d4ed8;
+  --spectra-brand-text: #1d4ed8;
+  --spectra-text-primary: #0f172a;
+  --spectra-text-muted: #475569;
+  --spectra-text-dim: #64748b;
+}
+
+html.dark {
   color-scheme: dark;
+  --spectra-base: #08080d;
+  --spectra-surface: #0f0f17;
+  --spectra-surface-elevated: #141422;
+  --spectra-stroke: #1c1b29;
+  --spectra-accent: #2563eb;
+  --spectra-brand-fill: #2563eb;
+  --spectra-brand-text: #3b82f6;
+  --spectra-text-primary: #f8fafc;
+  --spectra-text-muted: #94a3b8;
+  --spectra-text-dim: #64748b;
 }
 
 html,
@@ -42,8 +67,8 @@ body,
 
 body {
   font-family: var(--font-sans);
-  background-color: #08080d;
-  color: #f8fafc;
+  background-color: var(--spectra-base);
+  color: var(--spectra-text-primary);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -53,7 +78,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1c1b29;
+  background: var(--spectra-stroke);
   border-radius: 99px;
 }
 
@@ -61,23 +86,88 @@ body {
   background: transparent;
 }
 
+/* Themeable brand fill: sólido azul profundo por defecto; un cliente puede
+   sobreescribir --spectra-brand-fill / --spectra-brand-text con linear-gradient */
 .logo-gradient-text {
-  background: linear-gradient(135deg, #6d5df1 0%, #8b5cf6 50%, #ec4899 100%);
+  background: var(--spectra-brand-text);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .logo-gradient-bg {
-  background: linear-gradient(135deg, #6d5df1 0%, #8b5cf6 50%, #ec4899 100%);
+  background: var(--spectra-brand-fill);
 }
 
 .glow-logo {
-  box-shadow: 0 0 35px -5px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 28px -6px rgba(37, 99, 235, 0.25);
 }
 
 /* Contraste óptimo para botones con bg-accent */
 .bg-accent.text-base {
   color: #ffffff !important;
+}
+
+/* Utilidades del sistema Spectra (Light & Dark) */
+.spectra-card {
+  @apply rounded-2xl border border-stroke bg-surface;
+}
+
+.spectra-panel {
+  @apply rounded-xl border border-stroke bg-surface-elevated/60;
+}
+
+.spectra-kpi-label {
+  @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-text-dim;
+}
+
+.spectra-kpi-value {
+  @apply font-semibold tracking-tight text-text-primary tabular-nums;
+}
+
+.spectra-tabs {
+  @apply inline-flex items-center gap-1 rounded-xl border border-stroke bg-surface p-1;
+}
+
+.spectra-tab {
+  @apply rounded-lg px-3.5 py-1.5 text-xs font-semibold transition;
+}
+
+.spectra-tab-active {
+  @apply bg-accent text-white;
+}
+
+.spectra-tab-idle {
+  @apply text-text-muted hover:bg-surface-elevated hover:text-text-primary;
+}
+
+.spectra-table-th {
+  @apply px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-dim;
+}
+
+.spectra-row {
+  @apply transition hover:bg-surface-elevated/60;
+}
+
+@layer base {
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  [role='button']:not([aria-disabled='true']),
+  [role='link']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }
 
 @keyframes access-pop {

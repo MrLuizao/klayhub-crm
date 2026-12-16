@@ -3,10 +3,10 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { CheckInResult } from '#shared/types';
 
 import { closeExpiry } from '../utils/checkin-shared';
-import { slotStartMs, todayCdmx } from '../utils/courts';
+import { getClubConfig, slotStartMs, todayCdmx } from '../utils/courts';
 import { db, toCheckIn } from '../utils/db';
 import { recordVisitAndReward } from '../utils/loyalty';
-import { verifyQrToken } from '../utils/qr';
+import { verifyBookingQrToken, verifyQrToken } from '../utils/qr';
 import { requireBranchScope, requireStaff } from '../utils/staff-auth';
 
 interface MemberData {
@@ -32,14 +32,95 @@ export default defineEventHandler(async (event): Promise<CheckInResult> => {
   const body = await readBody<{
     userId?: string;
     memberNumber?: string;
+    bookingId?: string;
+    folio?: string;
     branchId?: string;
     issuedAt?: number;
     signature?: string;
-    method?: 'qr' | 'usb' | 'manual';
+    method?: 'qr' | 'usb' | 'manual' | 'booking_qr';
   }>(event);
 
   const branchId = body?.branchId ?? staff.branchId ?? '';
   requireBranchScope(staff, branchId);
+
+  const clubCfg = await getClubConfig();
+  const mode = clubCfg.checkinMode ?? 'bookings';
+  const isBookingScan =
+    body?.method === 'booking_qr' ||
+    (typeof body?.folio === 'string' && body.folio.trim().toUpperCase().startsWith('P30-'));
+
+  if (isBookingScan) {
+    if (mode === 'members') {
+      return { granted: false, reason: 'BOOKING_CHECKIN_DISABLED' };
+    }
+
+    const folio = String(body?.folio ?? '').trim().toUpperCase();
+    const bookingId = String(body?.bookingId ?? '').trim();
+    if (bookingId && body?.signature && !verifyBookingQrToken(bookingId, folio, body.signature)) {
+      return { granted: false, reason: 'QR_INVALID' };
+    }
+
+    let bookingSnap = bookingId
+      ? await db().collection('bookings').doc(bookingId).get()
+      : null;
+    if ((!bookingSnap || !bookingSnap.exists) && folio) {
+      const q = await db()
+        .collection('bookings')
+        .where('folio', '==', folio)
+        .limit(1)
+        .get();
+      if (!q.empty) bookingSnap = q.docs[0]!;
+    }
+    if (!bookingSnap || !bookingSnap.exists) {
+      return { granted: false, reason: 'BOOKING_NOT_FOUND' };
+    }
+
+    const b = bookingSnap.data()!;
+    if (b.status !== 'confirmed') {
+      return { granted: false, reason: 'BOOKING_NOT_CONFIRMED' };
+    }
+    const today = todayCdmx().date;
+    if (String(b.slot_date ?? '') !== today) {
+      return {
+        granted: false,
+        reason: 'BOOKING_WRONG_DATE',
+        message: `Reserva para el ${String(b.slot_date ?? '')} (hoy es ${today}).`,
+      };
+    }
+    if (b.checked_in_at) {
+      return { granted: false, reason: 'BOOKING_ALREADY_CHECKED_IN' };
+    }
+
+    await bookingSnap.ref.update({
+      checked_in_at: FieldValue.serverTimestamp(),
+      checked_in_by_uid: staff.uid,
+    });
+
+    const balance = Number(b.balance_mxn ?? b.balance ?? 0);
+    return {
+      granted: true,
+      member: {
+        id: bookingSnap.id,
+        branchId: String(b.branch_id ?? branchId),
+        name: String(b.guest_name ?? b.member_name ?? folio),
+        photoUrl: '',
+        avatar: null,
+        membershipStatus: 'ACTIVE',
+        membershipPlanId: '',
+        memberNumber: folio || bookingSnap.id,
+        membershipUntil: null,
+        membershipType: `${String(b.court_name ?? 'Cancha')} · ${String(b.slot_time ?? '')}`,
+      },
+      message:
+        balance > 0
+          ? `Acceso confirmado · Saldo pendiente en recepción: $${balance.toLocaleString('es-MX')} MXN`
+          : 'Acceso confirmado',
+    };
+  }
+
+  if (mode === 'bookings') {
+    return { granted: false, reason: 'MEMBER_CHECKIN_DISABLED' };
+  }
 
   const branchSnap = await db().collection('branches').doc(branchId).get();
   if (!branchSnap.exists) {

@@ -244,8 +244,8 @@ onMounted(async () => {
         class="cursor-pointer rounded-2xl border p-4 text-left transition"
         :class="
           adFilter === 'PAUSED'
-            ? 'border-white/40 bg-white/5'
-            : 'border-stroke bg-surface hover:border-white/30'
+            ? 'border-accent/50 bg-surface-elevated'
+            : 'border-stroke bg-surface hover:border-text-dim'
         "
         @click="toggleFilter('PAUSED')"
       >

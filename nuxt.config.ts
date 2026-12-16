@@ -4,10 +4,13 @@ export default defineNuxtConfig({
 
   modules: ['@nuxt/ui'],
 
-  /* App dark-only: el color-mode module prioriza localStorage sobre
-     preference y cualquier valor viejo deja los componentes Nuxt UI en
-     light — se desactiva y la clase `dark` va fija en htmlAttrs */
-  ui: { colorMode: false },
+  /* Soporte Light & Dark mode para estética Spectra (default: dark). */
+  ui: { colorMode: true },
+  colorMode: {
+    preference: 'dark',
+    fallback: 'dark',
+    classSuffix: '',
+  },
 
   css: ['~/assets/css/main.css'],
 

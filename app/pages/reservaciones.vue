@@ -72,7 +72,9 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+});
 watch([tab, statusFilter, dateFilter], load);
 
 async function confirmBooking(row: BookingRow): Promise<void> {
@@ -135,6 +137,15 @@ async function updateTourStatus(row: TourRow, status: 'confirmed' | 'completed' 
   }
 }
 
+const kpis = computed(() => {
+  const pending = bookings.value.filter((b) => b.status === 'pending_payment').length;
+  const confirmed = bookings.value.filter((b) => b.status === 'confirmed').length;
+  const balanceSum = bookings.value
+    .filter((b) => b.status === 'confirmed')
+    .reduce((acc, b) => acc + b.balanceMxn, 0);
+  return { total: bookings.value.length, pending, confirmed, balanceSum };
+});
+
 const statusLabel: Record<string, string> = {
   pending_payment: 'Pendiente de pago',
   confirmed: 'Confirmada',
@@ -143,43 +154,71 @@ const statusLabel: Record<string, string> = {
   completed: 'Completado',
 };
 
-const statusColor: Record<string, 'warning' | 'success' | 'error' | 'neutral'> = {
-  pending_payment: 'warning',
-  confirmed: 'success',
-  cancelled: 'error',
-  scheduled: 'warning',
-  completed: 'success',
+const statusDot: Record<string, string> = {
+  pending_payment: 'bg-amber-500',
+  confirmed: 'bg-emerald-500',
+  cancelled: 'bg-red-500',
+  scheduled: 'bg-amber-500',
+  completed: 'bg-emerald-500',
 };
 </script>
 
 <template>
   <div class="space-y-6">
+    <!-- Header + Segmented Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-black tracking-tight text-text-primary">Reservaciones</h1>
-        <p class="text-sm text-text-secondary">
-          Confirma anticipos recibidos, revisa folios QR y gestiona visitas guiadas.
+        <h1 class="text-xl font-bold tracking-tight text-text-primary">Reservaciones</h1>
+        <p class="text-xs text-text-muted">
+          Gestión de reservas en línea, confirmación de anticipos, QRs y visitas guiadas.
         </p>
       </div>
-      <div class="flex gap-2">
-        <UButton
-          :color="tab === 'bookings' ? 'primary' : 'neutral'"
-          :variant="tab === 'bookings' ? 'solid' : 'outline'"
+      <div class="spectra-tabs">
+        <button
+          type="button"
+          class="spectra-tab"
+          :class="tab === 'bookings' ? 'spectra-tab-active' : 'spectra-tab-idle'"
           @click="tab = 'bookings'; statusFilter = 'all'"
         >
           Canchas
-        </UButton>
-        <UButton
-          :color="tab === 'tours' ? 'primary' : 'neutral'"
-          :variant="tab === 'tours' ? 'solid' : 'outline'"
+        </button>
+        <button
+          type="button"
+          class="spectra-tab"
+          :class="tab === 'tours' ? 'spectra-tab-active' : 'spectra-tab-idle'"
           @click="tab = 'tours'; statusFilter = 'all'"
         >
           Tours
-        </UButton>
+        </button>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+    <!-- Bento KPI Strip -->
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="spectra-card p-5">
+        <p class="spectra-kpi-label">{{ tab === 'bookings' ? 'Total reservas' : 'Tours listados' }}</p>
+        <p class="spectra-kpi-value mt-2 text-2xl">{{ tab === 'bookings' ? kpis.total : tours.length }}</p>
+        <p class="mt-1 text-[11px] text-text-dim">Vista filtrada actual</p>
+      </div>
+      <div class="spectra-card p-5">
+        <p class="spectra-kpi-label">Pendientes de pago</p>
+        <p class="spectra-kpi-value mt-2 text-2xl text-amber-500">{{ kpis.pending }}</p>
+        <p class="mt-1 text-[11px] text-text-dim">Apartados en retención o por confirmar</p>
+      </div>
+      <div class="spectra-card p-5">
+        <p class="spectra-kpi-label">Confirmadas</p>
+        <p class="spectra-kpi-value mt-2 text-2xl text-emerald-500">{{ kpis.confirmed }}</p>
+        <p class="mt-1 text-[11px] text-text-dim">Con QR activo para recepción</p>
+      </div>
+      <div class="spectra-card p-5">
+        <p class="spectra-kpi-label">Saldo por cobrar en club</p>
+        <p class="spectra-kpi-value mt-2 text-2xl">${{ kpis.balanceSum.toLocaleString('es-MX') }}</p>
+        <p class="mt-1 text-[11px] text-text-dim">Liquidación al llegar</p>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="spectra-card flex flex-wrap items-center gap-3 p-3.5">
       <UInput
         v-model="search"
         placeholder="Buscar por folio, nombre, teléfono o correo…"
@@ -194,7 +233,7 @@ const statusColor: Record<string, 'warning' | 'success' | 'error' | 'neutral'> =
       />
       <select
         v-model="statusFilter"
-        class="h-9 rounded-lg border border-border bg-background px-3 text-sm text-text-primary"
+        class="h-9 rounded-lg border border-stroke bg-base px-3 text-xs font-medium text-text-primary"
       >
         <option value="all">Todos los estados</option>
         <template v-if="tab === 'bookings'">
@@ -209,63 +248,64 @@ const statusColor: Record<string, 'warning' | 'success' | 'error' | 'neutral'> =
           <option value="cancelled">Cancelados</option>
         </template>
       </select>
-      <UButton variant="outline" color="neutral" :loading="loading" @click="load">
+      <UButton variant="outline" color="neutral" size="sm" :loading="loading" @click="load">
         Actualizar
       </UButton>
     </div>
 
     <div
       v-if="feedback"
-      class="rounded-xl border px-4 py-3 text-sm"
-      :class="feedback.type === 'ok' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-300'"
+      class="spectra-panel px-4 py-3 text-xs font-medium"
+      :class="feedback.type === 'ok' ? 'border-emerald-500/40 text-emerald-500' : 'border-red-500/40 text-red-500'"
     >
       {{ feedback.text }}
     </div>
 
     <!-- Tabla Canchas -->
-    <div v-if="tab === 'bookings'" class="overflow-x-auto rounded-xl border border-border bg-surface">
+    <div v-if="tab === 'bookings'" class="spectra-card overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-text-secondary">
+        <thead class="border-b border-stroke">
           <tr>
-            <th class="px-4 py-3">Folio</th>
-            <th class="px-4 py-3">Cancha y horario</th>
-            <th class="px-4 py-3">Jugador</th>
-            <th class="px-4 py-3">Montos</th>
-            <th class="px-4 py-3">Estado</th>
-            <th class="px-4 py-3 text-right">Acciones</th>
+            <th class="spectra-table-th">Folio</th>
+            <th class="spectra-table-th">Cancha y horario</th>
+            <th class="spectra-table-th">Jugador</th>
+            <th class="spectra-table-th">Montos</th>
+            <th class="spectra-table-th">Estado</th>
+            <th class="spectra-table-th text-right">Acciones</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-border">
+        <tbody class="divide-y divide-stroke">
           <tr v-if="!loading && bookings.length === 0">
-            <td colspan="6" class="px-4 py-8 text-center text-text-secondary">
+            <td colspan="6" class="px-4 py-10 text-center text-xs text-text-dim">
               No hay reservaciones que coincidan con el filtro.
             </td>
           </tr>
-          <tr v-for="row in bookings" :key="row.id" class="hover:bg-white/[0.02]">
-            <td class="px-4 py-3 font-mono text-xs font-bold">
+          <tr v-for="row in bookings" :key="row.id" class="spectra-row">
+            <td class="px-4 py-3 font-mono text-xs font-bold text-text-primary tabular-nums">
               {{ row.folio || row.id.slice(0, 8) }}
             </td>
             <td class="px-4 py-3">
               <p class="font-semibold text-text-primary">{{ row.courtName || row.courtId }}</p>
-              <p class="text-xs text-text-secondary">{{ row.date }} · {{ row.time }} ({{ Math.round(row.minutes / 60) }}h)</p>
+              <p class="text-xs text-text-dim tabular-nums">{{ row.date }} · {{ row.time }} ({{ Math.round(row.minutes / 60) }}h)</p>
             </td>
             <td class="px-4 py-3">
               <p class="font-medium text-text-primary">{{ row.guestName || 'Socio app' }}</p>
-              <p class="text-xs text-text-secondary">
+              <p class="text-xs text-text-dim">
                 {{ [row.guestPhone, row.guestEmail].filter(Boolean).join(' · ') || '—' }}
               </p>
             </td>
-            <td class="px-4 py-3 text-xs">
-              <p>Total: <b>${{ row.totalMxn.toLocaleString('es-MX') }}</b></p>
-              <p class="text-text-secondary">Anticipo: ${{ row.depositMxn.toLocaleString('es-MX') }}</p>
+            <td class="px-4 py-3 text-xs tabular-nums">
+              <p class="font-semibold text-text-primary">${{ row.totalMxn.toLocaleString('es-MX') }}</p>
+              <p class="text-text-dim">Anticipo ${{ row.depositMxn.toLocaleString('es-MX') }} · Saldo ${{ row.balanceMxn.toLocaleString('es-MX') }}</p>
             </td>
             <td class="px-4 py-3">
-              <UBadge :color="statusColor[row.status] ?? 'neutral'" variant="subtle">
+              <span class="inline-flex items-center gap-2 text-xs font-medium text-text-primary">
+                <span class="size-2 rounded-full" :class="statusDot[row.status] ?? 'bg-text-dim'" />
                 {{ statusLabel[row.status] ?? row.status }}
-              </UBadge>
+              </span>
             </td>
             <td class="px-4 py-3 text-right">
-              <div class="inline-flex flex-wrap justify-end gap-2">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
                 <UButton
                   v-if="row.status === 'pending_payment'"
                   size="xs"
@@ -302,39 +342,40 @@ const statusColor: Record<string, 'warning' | 'success' | 'error' | 'neutral'> =
     </div>
 
     <!-- Tabla Tours -->
-    <div v-else class="overflow-x-auto rounded-xl border border-border bg-surface">
+    <div v-else class="spectra-card overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-border text-xs uppercase text-text-secondary">
+        <thead class="border-b border-stroke">
           <tr>
-            <th class="px-4 py-3">Folio</th>
-            <th class="px-4 py-3">Fecha</th>
-            <th class="px-4 py-3">Visitante</th>
-            <th class="px-4 py-3">Interés</th>
-            <th class="px-4 py-3">Estado</th>
-            <th class="px-4 py-3 text-right">Acciones</th>
+            <th class="spectra-table-th">Folio</th>
+            <th class="spectra-table-th">Fecha</th>
+            <th class="spectra-table-th">Visitante</th>
+            <th class="spectra-table-th">Interés</th>
+            <th class="spectra-table-th">Estado</th>
+            <th class="spectra-table-th text-right">Acciones</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-border">
+        <tbody class="divide-y divide-stroke">
           <tr v-if="!loading && tours.length === 0">
-            <td colspan="6" class="px-4 py-8 text-center text-text-secondary">
+            <td colspan="6" class="px-4 py-10 text-center text-xs text-text-dim">
               No hay tours registrados.
             </td>
           </tr>
-          <tr v-for="row in tours" :key="row.id" class="hover:bg-white/[0.02]">
-            <td class="px-4 py-3 font-mono text-xs font-bold">{{ row.folio }}</td>
-            <td class="px-4 py-3 text-xs">{{ row.date }} · {{ row.people }} pers.</td>
+          <tr v-for="row in tours" :key="row.id" class="spectra-row">
+            <td class="px-4 py-3 font-mono text-xs font-bold text-text-primary tabular-nums">{{ row.folio }}</td>
+            <td class="px-4 py-3 text-xs text-text-muted tabular-nums">{{ row.date }} · {{ row.people }} pers.</td>
             <td class="px-4 py-3">
               <p class="font-medium text-text-primary">{{ row.name }}</p>
-              <p class="text-xs text-text-secondary">{{ row.phone }} · {{ row.email }}</p>
+              <p class="text-xs text-text-dim">{{ row.phone }} · {{ row.email }}</p>
             </td>
-            <td class="px-4 py-3 text-xs text-text-secondary">{{ row.interest }}</td>
+            <td class="px-4 py-3 text-xs text-text-muted">{{ row.interest }}</td>
             <td class="px-4 py-3">
-              <UBadge :color="statusColor[row.status] ?? 'neutral'" variant="subtle">
+              <span class="inline-flex items-center gap-2 text-xs font-medium text-text-primary">
+                <span class="size-2 rounded-full" :class="statusDot[row.status] ?? 'bg-text-dim'" />
                 {{ statusLabel[row.status] ?? row.status }}
-              </UBadge>
+              </span>
             </td>
             <td class="px-4 py-3 text-right">
-              <div class="inline-flex gap-2">
+              <div class="inline-flex gap-1.5">
                 <UButton
                   v-if="row.status === 'scheduled'"
                   size="xs"
@@ -374,9 +415,9 @@ const statusColor: Record<string, 'warning' | 'success' | 'error' | 'neutral'> =
     <UModal :open="Boolean(qrPreviewFolio)" @update:open="(v) => { if (!v) qrPreviewFolio = null }">
       <template #content>
         <div class="p-6 text-center">
-          <p class="text-xs font-bold uppercase tracking-widest text-text-secondary">QR de acceso</p>
-          <h3 class="mt-1 font-mono text-xl font-black text-text-primary">{{ qrPreviewFolio }}</h3>
-          <div class="mx-auto mt-4 w-fit rounded-2xl bg-white p-3">
+          <p class="spectra-kpi-label">QR de acceso</p>
+          <h3 class="mt-1 font-mono text-xl font-bold text-text-primary tabular-nums">{{ qrPreviewFolio }}</h3>
+          <div class="mx-auto mt-4 w-fit rounded-2xl border border-stroke bg-white p-3">
             <img
               v-if="qrPreviewFolio"
               :src="`/api/public/bookings/${encodeURIComponent(qrPreviewFolio)}/qr`"
