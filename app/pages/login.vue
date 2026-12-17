@@ -99,7 +99,7 @@ async function submit(): Promise<void> {
     <div class="flex w-full flex-col justify-center px-6 py-10 sm:px-10 lg:w-[440px] lg:shrink-0 xl:w-[480px]">
       <div class="mx-auto w-full max-w-sm">
         <div class="mb-2">
-          <KlayHubLogo size="lg" tagline="B2B & DMS · CONSOLA ADMINISTRATIVA" />
+          <KlayHubLogo size="lg" tagline="CONSOLA ADMINISTRATIVA" />
         </div>
 
         <h2 class="mt-10 text-3xl font-black tracking-tight text-text-primary">

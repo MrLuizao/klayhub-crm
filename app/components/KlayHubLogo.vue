@@ -10,7 +10,7 @@ const props = withDefaults(
   {
     size: 'md',
     showTagline: true,
-    tagline: 'B2B & DMS',
+    tagline: 'GESTIÓN DE CLUB',
     showIcon: true,
     iconOnly: false,
   },
