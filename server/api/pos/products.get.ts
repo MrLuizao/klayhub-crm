@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
         priceMxn: Number(d.price_mxn ?? 0),
         costMxn: Number(d.cost_mxn ?? 0),
         stock: Number(d.stock ?? 0),
+        minStock: Number(d.min_stock ?? 5),
         trackStock: d.track_stock !== false,
         active: d.active !== false,
         createdAt: d.created_at?.toMillis?.() ?? 0,

@@ -137,6 +137,23 @@ async function updateTourStatus(row: TourRow, status: 'confirmed' | 'completed' 
   }
 }
 
+const cancelTarget = ref<
+  | { kind: 'booking'; row: BookingRow }
+  | { kind: 'tour'; row: TourRow }
+  | null
+>(null);
+
+async function confirmCancel(): Promise<void> {
+  if (!cancelTarget.value || actionBusyId.value) return;
+  const target = cancelTarget.value;
+  if (target.kind === 'booking') {
+    await cancelBooking(target.row);
+  } else {
+    await updateTourStatus(target.row, 'cancelled');
+  }
+  cancelTarget.value = null;
+}
+
 const kpis = computed(() => {
   const pending = bookings.value.filter((b) => b.status === 'pending_payment').length;
   const confirmed = bookings.value.filter((b) => b.status === 'confirmed').length;
@@ -167,27 +184,20 @@ const statusDot: Record<string, string> = {
   <div class="space-y-6">
     <!-- Header + Segmented Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
+      <!-- <div>
         <h1 class="text-xl font-bold tracking-tight text-text-primary">Reservaciones</h1>
         <p class="text-xs text-text-muted">
           Gestión de reservas en línea, confirmación de anticipos, QRs y visitas guiadas.
         </p>
-      </div>
+      </div> -->
       <div class="spectra-tabs">
-        <button
-          type="button"
-          class="spectra-tab"
+        <button type="button" class="spectra-tab"
           :class="tab === 'bookings' ? 'spectra-tab-active' : 'spectra-tab-idle'"
-          @click="tab = 'bookings'; statusFilter = 'all'"
-        >
+          @click="tab = 'bookings'; statusFilter = 'all'">
           Canchas
         </button>
-        <button
-          type="button"
-          class="spectra-tab"
-          :class="tab === 'tours' ? 'spectra-tab-active' : 'spectra-tab-idle'"
-          @click="tab = 'tours'; statusFilter = 'all'"
-        >
+        <button type="button" class="spectra-tab" :class="tab === 'tours' ? 'spectra-tab-active' : 'spectra-tab-idle'"
+          @click="tab = 'tours'; statusFilter = 'all'">
           Tours
         </button>
       </div>
@@ -219,22 +229,11 @@ const statusDot: Record<string, string> = {
 
     <!-- Toolbar -->
     <div class="spectra-card flex flex-wrap items-center gap-3 p-3.5">
-      <UInput
-        v-model="search"
-        placeholder="Buscar por folio, nombre, teléfono o correo…"
-        class="min-w-[240px] flex-1"
-        @keyup.enter="load"
-      />
-      <UInput
-        v-if="tab === 'bookings'"
-        v-model="dateFilter"
-        type="date"
-        class="w-44"
-      />
-      <select
-        v-model="statusFilter"
-        class="h-9 rounded-lg border border-stroke bg-base px-3 text-xs font-medium text-text-primary"
-      >
+      <UInput v-model="search" placeholder="Buscar por folio, nombre, teléfono o correo…" class="min-w-[240px] flex-1"
+        @keyup.enter="load" />
+      <UInput v-if="tab === 'bookings'" v-model="dateFilter" type="date" class="w-44" />
+      <select v-model="statusFilter"
+        class="h-9 rounded-lg border border-stroke bg-base px-3 text-xs font-medium text-text-primary">
         <option value="all">Todos los estados</option>
         <template v-if="tab === 'bookings'">
           <option value="pending_payment">Pendiente de pago</option>
@@ -253,11 +252,8 @@ const statusDot: Record<string, string> = {
       </UButton>
     </div>
 
-    <div
-      v-if="feedback"
-      class="spectra-panel px-4 py-3 text-xs font-medium"
-      :class="feedback.type === 'ok' ? 'border-emerald-500/40 text-emerald-500' : 'border-red-500/40 text-red-500'"
-    >
+    <div v-if="feedback" class="spectra-panel px-4 py-3 text-xs font-medium"
+      :class="feedback.type === 'ok' ? 'border-emerald-500/40 text-emerald-500' : 'border-red-500/40 text-red-500'">
       {{ feedback.text }}
     </div>
 
@@ -286,7 +282,9 @@ const statusDot: Record<string, string> = {
             </td>
             <td class="px-4 py-3">
               <p class="font-semibold text-text-primary">{{ row.courtName || row.courtId }}</p>
-              <p class="text-xs text-text-dim tabular-nums">{{ row.date }} · {{ row.time }} ({{ Math.round(row.minutes / 60) }}h)</p>
+              <p class="text-xs text-text-dim tabular-nums">{{ row.date }} · {{ row.time }} ({{ Math.round(row.minutes /
+                60)
+                }}h)</p>
             </td>
             <td class="px-4 py-3">
               <p class="font-medium text-text-primary">{{ row.guestName || 'Socio app' }}</p>
@@ -296,7 +294,8 @@ const statusDot: Record<string, string> = {
             </td>
             <td class="px-4 py-3 text-xs tabular-nums">
               <p class="font-semibold text-text-primary">${{ row.totalMxn.toLocaleString('es-MX') }}</p>
-              <p class="text-text-dim">Anticipo ${{ row.depositMxn.toLocaleString('es-MX') }} · Saldo ${{ row.balanceMxn.toLocaleString('es-MX') }}</p>
+              <p class="text-text-dim">Anticipo ${{ row.depositMxn.toLocaleString('es-MX') }} · Saldo ${{
+                row.balanceMxn.toLocaleString('es-MX') }}</p>
             </td>
             <td class="px-4 py-3">
               <span class="inline-flex items-center gap-2 text-xs font-medium text-text-primary">
@@ -306,32 +305,16 @@ const statusDot: Record<string, string> = {
             </td>
             <td class="px-4 py-3 text-right">
               <div class="inline-flex flex-wrap justify-end gap-1.5">
-                <UButton
-                  v-if="row.status === 'pending_payment'"
-                  size="xs"
-                  color="primary"
-                  :loading="actionBusyId === row.id"
-                  @click="confirmBooking(row)"
-                >
+                <UButton v-if="row.status === 'pending_payment'" size="xs" color="primary"
+                  :loading="actionBusyId === row.id" @click="confirmBooking(row)">
                   Confirmar
                 </UButton>
-                <UButton
-                  v-if="row.status === 'confirmed' && row.folio"
-                  size="xs"
-                  variant="outline"
-                  color="neutral"
-                  @click="qrPreviewFolio = row.folio"
-                >
+                <UButton v-if="row.status === 'confirmed' && row.folio" size="xs" variant="outline" color="neutral"
+                  @click="qrPreviewFolio = row.folio">
                   Ver QR
                 </UButton>
-                <UButton
-                  v-if="row.status !== 'cancelled'"
-                  size="xs"
-                  variant="outline"
-                  color="error"
-                  :loading="actionBusyId === row.id"
-                  @click="cancelBooking(row)"
-                >
+                <UButton v-if="row.status !== 'cancelled'" size="xs" variant="outline" color="error"
+                  :loading="actionBusyId === row.id" @click="cancelTarget = { kind: 'booking', row }">
                   Cancelar
                 </UButton>
               </div>
@@ -376,32 +359,16 @@ const statusDot: Record<string, string> = {
             </td>
             <td class="px-4 py-3 text-right">
               <div class="inline-flex gap-1.5">
-                <UButton
-                  v-if="row.status === 'scheduled'"
-                  size="xs"
-                  color="primary"
-                  :loading="actionBusyId === row.id"
-                  @click="updateTourStatus(row, 'confirmed')"
-                >
+                <UButton v-if="row.status === 'scheduled'" size="xs" color="primary" :loading="actionBusyId === row.id"
+                  @click="updateTourStatus(row, 'confirmed')">
                   Confirmar
                 </UButton>
-                <UButton
-                  v-if="row.status === 'confirmed'"
-                  size="xs"
-                  color="success"
-                  :loading="actionBusyId === row.id"
-                  @click="updateTourStatus(row, 'completed')"
-                >
+                <UButton v-if="row.status === 'confirmed'" size="xs" color="success" :loading="actionBusyId === row.id"
+                  @click="updateTourStatus(row, 'completed')">
                   Completar
                 </UButton>
-                <UButton
-                  v-if="row.status !== 'cancelled' && row.status !== 'completed'"
-                  size="xs"
-                  variant="outline"
-                  color="error"
-                  :loading="actionBusyId === row.id"
-                  @click="updateTourStatus(row, 'cancelled')"
-                >
+                <UButton v-if="row.status !== 'cancelled' && row.status !== 'completed'" size="xs" variant="outline"
+                  color="error" :loading="actionBusyId === row.id" @click="cancelTarget = { kind: 'tour', row }">
                   Cancelar
                 </UButton>
               </div>
@@ -418,16 +385,35 @@ const statusDot: Record<string, string> = {
           <p class="spectra-kpi-label">QR de acceso</p>
           <h3 class="mt-1 font-mono text-xl font-bold text-text-primary tabular-nums">{{ qrPreviewFolio }}</h3>
           <div class="mx-auto mt-4 w-fit rounded-2xl border border-stroke bg-white p-3">
-            <img
-              v-if="qrPreviewFolio"
-              :src="`/api/public/bookings/${encodeURIComponent(qrPreviewFolio)}/qr`"
-              :alt="`QR ${qrPreviewFolio}`"
-              class="size-48 object-contain"
-            />
+            <img v-if="qrPreviewFolio" :src="`/api/public/bookings/${encodeURIComponent(qrPreviewFolio)}/qr`"
+              :alt="`QR ${qrPreviewFolio}`" class="size-48 object-contain" />
           </div>
           <UButton class="mt-5" variant="outline" color="neutral" @click="qrPreviewFolio = null">
             Cerrar
           </UButton>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Modal confirmar cancelación -->
+    <UModal :open="Boolean(cancelTarget)" title="Confirmar cancelación"
+      @update:open="(v) => { if (!v && !actionBusyId) cancelTarget = null }">
+      <template #body>
+        <div v-if="cancelTarget" class="space-y-4">
+          <p class="text-sm text-text-muted">
+            ¿Seguro que deseas cancelar
+            {{ cancelTarget.kind === 'booking' ? 'la reserva' : 'el tour' }}
+            <strong class="font-mono text-text-primary">{{ cancelTarget.row.folio || cancelTarget.row.id }}</strong>?
+            Esta acción liberará el horario.
+          </p>
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton variant="outline" color="neutral" :disabled="Boolean(actionBusyId)" @click="cancelTarget = null">
+              Volver
+            </UButton>
+            <UButton color="error" :loading="Boolean(actionBusyId)" @click="confirmCancel">
+              Confirmar cancelación
+            </UButton>
+          </div>
         </div>
       </template>
     </UModal>

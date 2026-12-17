@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
     priceMxn?: number;
     costMxn?: number;
     stock?: number;
+    minStock?: number;
     trackStock?: boolean;
     active?: boolean;
     branchId?: string;
@@ -26,6 +27,7 @@ export default defineEventHandler(async (event) => {
   const priceMxn = Number(body?.priceMxn ?? 0);
   const costMxn = Math.max(0, Number(body?.costMxn ?? 0));
   const stock = Math.max(0, Math.round(Number(body?.stock ?? 0)));
+  const minStock = Math.max(0, Math.round(Number(body?.minStock ?? 5)));
   const trackStock = body?.trackStock !== false;
   const active = body?.active !== false;
   const barcode = String(body?.barcode ?? '').trim();
@@ -47,6 +49,7 @@ export default defineEventHandler(async (event) => {
     price_mxn: Math.round(priceMxn * 100) / 100,
     cost_mxn: Math.round(costMxn * 100) / 100,
     stock,
+    min_stock: minStock,
     track_stock: trackStock,
     active,
     created_by_uid: staff.uid,

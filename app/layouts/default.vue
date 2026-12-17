@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  Boxes,
   Brain,
   CalendarCheck,
   CalendarDays,
@@ -147,15 +148,26 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {
+        to: '/instructores',
+        label: 'Instructores',
+        icon: Medal,
+        roles: ['ADMIN', 'MANAGER'],
+      },
+    ],
+  },
+  {
+    label: 'Punto de venta',
+    items: [
+      {
         to: '/pos',
-        label: 'Punto de Venta',
+        label: 'Caja',
         icon: ShoppingBag,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {
-        to: '/instructores',
-        label: 'Instructores',
-        icon: Medal,
+        to: '/inventario',
+        label: 'Inventario',
+        icon: Boxes,
         roles: ['ADMIN', 'MANAGER'],
       },
     ],

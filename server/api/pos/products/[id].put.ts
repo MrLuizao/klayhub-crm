@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
     priceMxn?: number;
     costMxn?: number;
     stock?: number;
+    minStock?: number;
     trackStock?: boolean;
     active?: boolean;
   }>(event);
@@ -46,6 +47,9 @@ export default defineEventHandler(async (event) => {
   }
   if (typeof body?.stock === 'number' && body.stock >= 0) {
     patch.stock = Math.round(body.stock);
+  }
+  if (typeof body?.minStock === 'number' && body.minStock >= 0) {
+    patch.min_stock = Math.round(body.minStock);
   }
   if (typeof body?.trackStock === 'boolean') patch.track_stock = body.trackStock;
   if (typeof body?.active === 'boolean') patch.active = body.active;

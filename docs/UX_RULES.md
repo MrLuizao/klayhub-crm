@@ -40,6 +40,7 @@ Las variables CSS están definidas en [app/assets/css/main.css](../app/assets/cs
 
 ---
 
-## 4. Interacción y cursor
+## 4. Interacción, cursor y confirmaciones
 
 - **Cursor pointer obligatorio:** todo elemento clickeable (`<a href>`, `<button>`, `<select>`, `<summary>`, `[role="button"]`, `[role="link"]`, `[role="tab"]`, checkboxes/radios, `label[for]` y tarjetas/filas interactivas) **debe** mostrar `cursor: pointer` (cubierto globalmente en [app/assets/css/main.css](../app/assets/css/main.css); elementos deshabilitados usan `cursor: not-allowed`).
+- **Confirmación en acciones destructivas:** toda acción destructiva o irreversible (eliminar productos, socios, canchas, sedes, planes, anuncios, cupones, notificaciones o cancelar reservas/tours) **debe** abrir un modal de confirmación (`UModal`) antes de ejecutarse, mostrando el nombre/folio del elemento afectado y un botón explícito de confirmación. Nunca ejecutar `DELETE` o cancelaciones al primer clic.
