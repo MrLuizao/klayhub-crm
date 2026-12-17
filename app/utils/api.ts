@@ -13,16 +13,19 @@ export async function $api<T = unknown>(
 ): Promise<T> {
   let token: string | null = null;
   let appCheckToken: string | null = null;
-  const app = getApps()[0];
+  const fb = import.meta.client ? useFirebase() : null;
+  const app = fb?.app ?? getApps()[0];
   if (app) {
     const auth = getAuth(app);
     /// Espera a que Firebase restaure la sesión persistida tras un reload.
     await auth.authStateReady();
     token = (await auth.currentUser?.getIdToken()) ?? null;
-    try {
-      appCheckToken = (await getToken(useFirebase().appCheck!, false)).token;
-    } catch {
-      appCheckToken = null;
+    if (fb?.appCheck) {
+      try {
+        appCheckToken = (await getToken(fb.appCheck, false)).token;
+      } catch {
+        appCheckToken = null;
+      }
     }
   }
   const headers = new Headers(opts?.headers as HeadersInit | undefined);

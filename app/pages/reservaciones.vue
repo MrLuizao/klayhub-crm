@@ -31,6 +31,7 @@ interface TourRow {
   status: string;
 }
 
+const { session } = useAuth();
 const tab = ref<'bookings' | 'tours'>('bookings');
 const statusFilter = ref('all');
 const dateFilter = ref('');
@@ -44,6 +45,7 @@ const bookings = ref<BookingRow[]>([]);
 const tours = ref<TourRow[]>([]);
 
 async function load(): Promise<void> {
+  if (!session.value) return;
   loading.value = true;
   try {
     if (tab.value === 'bookings') {
@@ -75,7 +77,7 @@ async function load(): Promise<void> {
 onMounted(async () => {
   await load();
 });
-watch([tab, statusFilter, dateFilter], load);
+watch([tab, statusFilter, dateFilter, session], load);
 
 async function confirmBooking(row: BookingRow): Promise<void> {
   if (actionBusyId.value) return;
