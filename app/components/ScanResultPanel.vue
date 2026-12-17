@@ -84,24 +84,35 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <section
-    class="flex flex-1 flex-col rounded-2xl border border-stroke bg-surface p-5"
-  >
+  <section class="spectra-card p-5">
     <div class="flex items-center justify-between">
-      <h2
-        class="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-text-primary"
+      <div>
+        <p class="spectra-kpi-label">Última validación</p>
+        <h2 class="mt-0.5 text-base font-bold text-text-primary">
+          Resultado del acceso
+        </h2>
+      </div>
+      <span
+        v-if="result"
+        class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+        :class="
+          tone === 'granted'
+            ? 'bg-emerald-500/15 text-emerald-500'
+            : tone === 'yellow'
+              ? 'bg-amber-500/15 text-amber-500'
+              : 'bg-red-500/15 text-red-500'
+        "
       >
-        <span class="h-4 w-1 rounded-full bg-accent" />
-        Resultado del acceso
-      </h2>
+        {{ statusLabel }}
+      </span>
     </div>
 
     <!-- Validando -->
     <div
       v-if="pending"
-      class="mt-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stroke py-14 text-text-dim"
+      class="mt-4 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stroke py-10 text-text-dim"
     >
-      <Loader2 class="h-7 w-7 animate-spin text-accent" />
+      <Loader2 class="h-6 w-6 animate-spin text-accent" />
       <p class="text-xs font-semibold">Validando credencial…</p>
     </div>
 
@@ -193,11 +204,16 @@ const subtitle = computed(() => {
     <!-- En espera -->
     <div
       v-else
-      class="mt-4 flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-stroke py-14 text-center"
+      class="mt-4 flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-stroke bg-base/40 py-10 text-center"
     >
-      <ScanLine class="h-7 w-7 text-text-dim" />
-      <p class="text-xs font-semibold text-text-dim">
-        Escanea el QR o la credencial del socio para validar su acceso
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-stroke bg-surface text-text-dim">
+        <ScanLine class="h-5 w-5" />
+      </div>
+      <p class="text-xs font-semibold text-text-muted">
+        Esperando lectura de QR o folio
+      </p>
+      <p class="max-w-xs text-[11px] text-text-dim">
+        Al escanear se mostrará aquí el nombre del jugador, estado de reserva y confirmación de acceso.
       </p>
     </div>
   </section>

@@ -51,29 +51,26 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex min-h-[calc(100vh-6rem)] flex-col gap-6">
-    <!-- <h1 class="text-xl font-black text-text-primary">Recepción</h1> -->
-
-    <div class="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-5">
-      <div class="flex flex-col gap-4 lg:col-span-3">
+  <div class="space-y-6">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div class="flex flex-col gap-4 lg:col-span-7">
         <ScannerPanel @detect="onDetect" @partner="onPartner" />
         <ScanResultPanel :result="lastResult" :pending="submitting" />
       </div>
 
-      <div class="flex flex-col gap-4 self-start lg:col-span-2">
-        <div>
-          <span
-            class="flex items-center gap-2 text-sm font-black tracking-tight text-text-primary"
-          >
-            <MapPin class="h-4 w-4 text-accent" />
-            Operando en
-          </span>
+      <div class="flex flex-col gap-4 lg:col-span-5">
+        <div class="spectra-card p-5">
+          <p class="spectra-kpi-label">Sede en turno</p>
+          <div class="mt-2 flex items-center gap-2">
+            <MapPin class="h-4 w-4 shrink-0 text-accent" />
+            <span class="text-sm font-bold text-text-primary">Operando en</span>
+          </div>
           <USelectMenu
             v-model="activeBranchId"
             :items="branchItems"
             value-key="value"
             :disabled="branchLocked"
-            class="mt-1 w-full"
+            class="mt-3 w-full"
           />
         </div>
         <CheckInsList :records="recent" />

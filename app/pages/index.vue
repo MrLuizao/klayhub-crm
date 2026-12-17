@@ -4,10 +4,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Brain,
+  CalendarCheck2,
   CheckCircle2,
   Clock3,
   DollarSign,
   Flame,
+  ShoppingBag,
   Sparkles,
   User,
   Users,
@@ -49,12 +51,93 @@ const aiKpis = ref({
 const aiTopMembers = ref<any[]>([]);
 const aiLoading = ref(true);
 
+const opsBookings = ref<any[]>([]);
+const opsSales = ref<any[]>([]);
+const opsLoading = ref(true);
+
+const todayKey = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Mexico_City',
+}).format(new Date());
+
+async function loadOpsData(): Promise<void> {
+  opsLoading.value = true;
+  try {
+    const [bookingsRes, salesRes] = await Promise.all([
+      $api<any>('/api/bookings').catch(() => ({ bookings: [] })),
+      $api<any>('/api/pos/sales', { query: { limit: 50 } }).catch(() => ({ sales: [] })),
+    ]);
+    opsBookings.value = Array.isArray(bookingsRes?.bookings)
+      ? bookingsRes.bookings
+      : Array.isArray(bookingsRes)
+        ? bookingsRes
+        : [];
+    opsSales.value = Array.isArray(salesRes?.sales)
+      ? salesRes.sales
+      : Array.isArray(salesRes)
+        ? salesRes
+        : [];
+  } finally {
+    opsLoading.value = false;
+  }
+}
+
+const todayBookings = computed(() =>
+  opsBookings.value.filter(
+    (b) => (b.slot_date || b.date || '').slice(0, 10) === todayKey,
+  ),
+);
+
+const confirmedBookingsToday = computed(() =>
+  todayBookings.value.filter((b) => b.status === 'confirmed'),
+);
+
+const bookingsRevenueToday = computed(() =>
+  confirmedBookingsToday.value.reduce(
+    (sum, b) => sum + Number(b.total_mxn ?? b.amount_mxn ?? b.price_mxn ?? 0),
+    0,
+  ),
+);
+
+const todaySales = computed(() =>
+  opsSales.value.filter((s) => {
+    const raw = s.created_at?._seconds
+      ? new Date(s.created_at._seconds * 1000).toISOString().slice(0, 10)
+      : String(s.created_at || s.date || '').slice(0, 10);
+    return raw === todayKey;
+  }),
+);
+
+const posRevenueToday = computed(() =>
+  todaySales.value.reduce((sum, s) => sum + Number(s.total_mxn ?? 0), 0),
+);
+
+const totalRevenueToday = computed(
+  () => bookingsRevenueToday.value + posRevenueToday.value,
+);
+
+const avgTicketToday = computed(() => {
+  const count = confirmedBookingsToday.value.length + todaySales.value.length;
+  return count > 0 ? Math.round(totalRevenueToday.value / count) : 0;
+});
+
+const trafficMax = computed(() =>
+  Math.max(1, ...traffic.value.map((p) => p.value)),
+);
+
 function formatMoney(amount: number): string {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency',
     currency: 'MXN',
     maximumFractionDigits: 0,
   }).format(amount || 0);
+}
+
+function formatTime(ms: number): string {
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(ms));
 }
 
 function branchName(branchId: string): string {
@@ -94,6 +177,7 @@ function canAdjust(branchId: string): boolean {
 onMounted(() => {
   start();
   void loadAiData();
+  void loadOpsData();
 });
 onBeforeUnmount(() => stop());
 
@@ -203,51 +287,334 @@ const branchesGridClass = computed(() =>
       />
     </section>
 
-    <section>
-      <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-sm font-black uppercase tracking-widest text-text-muted">
-          Aforo en vivo por sucursal
-        </h2>
-        <span class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-text-dim">
-          <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-          Tiempo real
-        </span>
+    <!-- Si hay 1 sola sucursal: Aforo (4 cols) + Ocupación e ingresos (8 cols) alineados -->
+    <section
+      v-if="branches.length <= 1"
+      class="grid grid-cols-1 gap-4 lg:grid-cols-12"
+    >
+      <div class="flex flex-col lg:col-span-4">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="spectra-kpi-label">
+            Aforo en vivo
+          </h2>
+          <span class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-text-dim">
+            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+            Tiempo real
+          </span>
+        </div>
+
+        <div
+          v-if="pending && branches.length === 0"
+          class="flex-1 animate-pulse rounded-2xl border border-stroke bg-surface p-5"
+        >
+          <div class="flex items-start justify-between">
+            <div class="space-y-2">
+              <div class="h-4 w-24 rounded bg-surface-elevated" />
+              <div class="h-3 w-32 rounded bg-surface-elevated" />
+            </div>
+            <div class="h-5 w-14 rounded-full bg-surface-elevated" />
+          </div>
+          <div class="mt-4 h-7 w-16 rounded bg-surface-elevated" />
+          <div class="mt-2 h-2 rounded-full bg-surface-elevated" />
+        </div>
+        <BranchCard
+          v-else-if="branches[0]"
+          :branch="branches[0]"
+          :traffic="branchTraffic[branches[0].id]"
+          :can-adjust="canAdjust(branches[0].id)"
+          :busy="adjusting.includes(branches[0].id)"
+          :closing="closing.includes(branches[0].id)"
+          class="flex-1"
+          @adjust="(delta: number) => adjust(branches[0]!.id, delta)"
+          @set="(value: number) => setCapacity(branches[0]!.id, value)"
+        />
       </div>
 
-      <div class="grid gap-4" :class="branchesGridClass">
-        <template v-if="pending && branches.length === 0">
-          <div
-            v-for="i in 4"
-            :key="i"
-            class="animate-pulse rounded-2xl border border-stroke bg-surface p-5"
-          >
-            <div class="flex items-start justify-between">
-              <div class="space-y-2">
-                <div class="h-4 w-24 rounded bg-surface-elevated" />
-                <div class="h-3 w-32 rounded bg-surface-elevated" />
+      <!-- Gráfica principal de ocupación por hora -->
+      <div class="spectra-card flex flex-col justify-between p-5 lg:col-span-8">
+        <div>
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="spectra-kpi-label">Ocupación e ingresos del día</p>
+              <div class="mt-1 flex items-baseline gap-2.5">
+                <h2 class="spectra-kpi-value text-2xl">
+                  {{ formatMoney(totalRevenueToday) }}
+                </h2>
+                <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                  Hoy · Tiempo real
+                </span>
               </div>
-              <div class="h-5 w-14 rounded-full bg-surface-elevated" />
             </div>
-            <div class="mt-4 h-7 w-16 rounded bg-surface-elevated" />
-            <div class="mt-2 h-2 rounded-full bg-surface-elevated" />
-            <div class="mt-4 flex gap-2">
-              <div class="h-8 w-8 rounded-lg bg-surface-elevated" />
-              <div class="h-8 w-8 rounded-lg bg-surface-elevated" />
+            <div class="flex items-center gap-4 text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-text-muted">
+                <span class="h-2 w-2 rounded-full bg-accent" />
+                Afluencia por hora
+              </span>
             </div>
           </div>
-        </template>
-        <BranchCard
-          v-for="branch in branches"
-          v-else
-          :key="branch.id"
-          :branch="branch"
-          :traffic="branchTraffic[branch.id]"
-          :can-adjust="canAdjust(branch.id)"
-          :busy="adjusting.includes(branch.id)"
-          :closing="closing.includes(branch.id)"
-          @adjust="(delta: number) => adjust(branch.id, delta)"
-          @set="(value: number) => setCapacity(branch.id, value)"
-        />
+
+          <div class="mt-5 flex h-40 items-end gap-1.5 border-b border-stroke pb-2">
+            <div
+              v-if="traffic.length === 0"
+              class="flex h-full w-full items-center justify-center text-xs text-text-dim"
+            >
+              Sin registros de tráfico por hora todavía
+            </div>
+            <div
+              v-for="point in traffic"
+              v-else
+              :key="point.hour"
+              class="group flex flex-1 flex-col items-center justify-end gap-1.5"
+            >
+              <span class="text-[10px] font-bold text-text-dim opacity-0 transition group-hover:opacity-100 tabular-nums">
+                {{ point.value }}
+              </span>
+              <div
+                class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent"
+                :style="{
+                  height: `${Math.max(8, Math.round((point.value / trafficMax) * 110))}px`,
+                }"
+              />
+            </div>
+          </div>
+
+          <div v-if="traffic.length > 0" class="mt-1.5 flex justify-between text-[10px] font-semibold text-text-dim tabular-nums">
+            <span>{{ traffic[0]?.hour }}</span>
+            <span>{{ traffic[Math.floor(traffic.length / 2)]?.hour }}</span>
+            <span>{{ traffic[traffic.length - 1]?.hour }}</span>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-3 gap-3 border-t border-stroke pt-4">
+          <div>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-text-dim">
+              Reservas hoy
+            </p>
+            <p class="mt-0.5 text-sm font-bold text-text-primary tabular-nums">
+              {{ formatMoney(bookingsRevenueToday) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-text-dim">
+              Caja POS hoy
+            </p>
+            <p class="mt-0.5 text-sm font-bold text-text-primary tabular-nums">
+              {{ formatMoney(posRevenueToday) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-text-dim">
+              Ticket promedio
+            </p>
+            <p class="mt-0.5 text-sm font-bold text-text-primary tabular-nums">
+              {{ formatMoney(avgTicketToday) }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-sucursal: rejilla completa de sedes + gráfica arriba -->
+    <template v-else>
+      <section>
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="spectra-kpi-label">
+            Aforo en vivo por sucursal
+          </h2>
+          <span class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-text-dim">
+            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+            Tiempo real
+          </span>
+        </div>
+
+        <div class="grid gap-4" :class="branchesGridClass">
+          <BranchCard
+            v-for="branch in branches"
+            :key="branch.id"
+            :branch="branch"
+            :traffic="branchTraffic[branch.id]"
+            :can-adjust="canAdjust(branch.id)"
+            :busy="adjusting.includes(branch.id)"
+            :closing="closing.includes(branch.id)"
+            @adjust="(delta: number) => adjust(branch.id, delta)"
+            @set="(value: number) => setCapacity(branch.id, value)"
+          />
+        </div>
+      </section>
+
+      <section class="spectra-card p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="spectra-kpi-label">Ocupación e ingresos del día</p>
+            <div class="mt-1 flex items-baseline gap-2.5">
+              <h2 class="spectra-kpi-value text-2xl">
+                {{ formatMoney(totalRevenueToday) }}
+              </h2>
+              <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                Hoy · Tiempo real
+              </span>
+            </div>
+          </div>
+          <span class="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
+            <span class="h-2 w-2 rounded-full bg-accent" />
+            Afluencia por hora
+          </span>
+        </div>
+        <div class="mt-5 flex h-36 items-end gap-1.5 border-b border-stroke pb-2">
+          <div
+            v-for="point in traffic"
+            :key="point.hour"
+            class="group flex flex-1 flex-col items-center justify-end gap-1.5"
+          >
+            <div
+              class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent"
+              :style="{
+                height: `${Math.max(8, Math.round((point.value / trafficMax) * 100))}px`,
+              }"
+            />
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- Fila inferior Spectra: Resumen operativo (5 cols) + Actividad reciente (7 cols) -->
+    <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <!-- Resumen operativo del día -->
+      <div class="spectra-card flex flex-col justify-between p-5 lg:col-span-5">
+        <div>
+          <p class="spectra-kpi-label">Resumen operativo hoy</p>
+          <p class="mt-1 text-base font-bold text-text-primary">
+            Pulso del club
+          </p>
+
+          <div class="mt-4 space-y-3.5">
+            <div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="flex items-center gap-1.5 font-semibold text-text-muted">
+                  <CalendarCheck2 class="h-3.5 w-3.5 text-accent" />
+                  Reservas confirmadas
+                </span>
+                <span class="font-bold text-text-primary tabular-nums">
+                  {{ confirmedBookingsToday.length }}
+                </span>
+              </div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  class="h-full rounded-full bg-accent"
+                  :style="{
+                    width: `${Math.min(100, confirmedBookingsToday.length * 12)}%`,
+                  }"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="flex items-center gap-1.5 font-semibold text-text-muted">
+                  <Users class="h-3.5 w-3.5 text-emerald-500" />
+                  Check-ins concedidos
+                </span>
+                <span class="font-bold text-text-primary tabular-nums">
+                  {{ membersToday }}
+                </span>
+              </div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  class="h-full rounded-full bg-emerald-500"
+                  :style="{
+                    width: `${Math.min(100, membersToday * 8)}%`,
+                  }"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="flex items-center gap-1.5 font-semibold text-text-muted">
+                  <ShoppingBag class="h-3.5 w-3.5 text-amber-500" />
+                  Ventas POS
+                </span>
+                <span class="font-bold text-text-primary tabular-nums">
+                  {{ todaySales.length }}
+                </span>
+              </div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  class="h-full rounded-full bg-amber-500"
+                  :style="{
+                    width: `${Math.min(100, todaySales.length * 10)}%`,
+                  }"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-2 border-t border-stroke pt-4">
+          <NuxtLink
+            to="/reservaciones"
+            class="flex cursor-pointer items-center justify-center rounded-xl border border-stroke bg-surface-elevated px-3 py-2 text-xs font-bold text-text-primary transition hover:border-accent"
+          >
+            Ver reservas
+          </NuxtLink>
+          <NuxtLink
+            to="/pos"
+            class="flex cursor-pointer items-center justify-center rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white transition hover:opacity-90"
+          >
+            Abrir POS
+          </NuxtLink>
+        </div>
+      </div>
+
+      <!-- Actividad reciente en tiempo real -->
+      <div class="spectra-card flex flex-col overflow-hidden lg:col-span-7">
+        <div class="flex items-center justify-between border-b border-stroke px-5 py-3.5">
+          <div>
+            <p class="spectra-kpi-label">Actividad en tiempo real</p>
+            <p class="mt-0.5 text-base font-bold text-text-primary">
+              Últimos accesos registrados
+            </p>
+          </div>
+          <NuxtLink
+            to="/recepcion"
+            class="cursor-pointer text-xs font-bold text-accent transition hover:underline"
+          >
+            Ver bitácora
+          </NuxtLink>
+        </div>
+
+        <div
+          v-if="recentCheckIns.length === 0"
+          class="flex flex-1 items-center justify-center px-5 py-10 text-center text-xs text-text-dim"
+        >
+          Aún no hay accesos registrados hoy.
+        </div>
+        <div v-else class="divide-y divide-stroke">
+          <div
+            v-for="item in recentCheckIns.slice(0, 6)"
+            :key="item.id"
+            class="flex items-center justify-between gap-3 px-5 py-3 text-xs"
+          >
+            <div class="min-w-0">
+              <p class="truncate font-bold text-text-primary">
+                {{ item.memberName || 'Cliente' }}
+              </p>
+              <p class="text-[11px] text-text-dim">
+                {{ branchName(item.branchId) }} · {{ formatTime(item.checkInAt) }}
+              </p>
+            </div>
+            <span
+              class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+              :class="
+                item.granted
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'bg-red-500/15 text-red-500'
+              "
+            >
+              {{ item.granted ? 'Concedido' : 'Denegado' }}
+            </span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -260,7 +627,7 @@ const branchesGridClass = computed(() =>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-sm font-black uppercase tracking-widest text-text-muted">
+              <h2 class="spectra-kpi-label">
                 Diagnóstico de Retención IA
               </h2>
               <span class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">

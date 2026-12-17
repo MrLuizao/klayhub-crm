@@ -12,21 +12,24 @@ function timeOf(timestamp: number): string {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-stroke bg-surface p-5">
-    <div class="flex items-center justify-between">
-      <h2 class="text-sm font-black tracking-tight text-text-primary">
-        Registro de accesos
-      </h2>
-      <span class="text-[10px] font-bold uppercase tracking-widest text-text-dim">
+  <div class="spectra-card overflow-hidden">
+    <div class="flex items-center justify-between border-b border-stroke px-5 py-4">
+      <div>
+        <p class="spectra-kpi-label">Bitácora de recepción</p>
+        <h2 class="mt-0.5 text-base font-bold text-text-primary">
+          Registro de accesos
+        </h2>
+      </div>
+      <span class="rounded-full border border-stroke bg-surface-elevated px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-text-dim">
         Últimos 5
       </span>
     </div>
 
-    <ul class="mt-4 space-y-2">
+    <ul v-if="records.length > 0" class="divide-y divide-stroke">
       <li
         v-for="record in records"
         :key="record.id"
-        class="flex items-center gap-3 rounded-xl border border-stroke bg-base px-4 py-3"
+        class="flex items-center gap-3 px-5 py-3.5"
       >
         <span
           class="h-2 w-2 shrink-0 rounded-full"
@@ -52,22 +55,22 @@ function timeOf(timestamp: number): string {
               {{ (record.provider ?? 'member').toUpperCase() }}
             </span>
           </p>
-          <p class="text-[10px] font-medium text-text-dim">
+          <p class="text-[11px] font-medium text-text-dim">
             {{ record.membershipType }} · {{ record.method.toUpperCase() }}
             <template v-if="!record.granted"> · {{ record.reason }}</template>
           </p>
         </div>
-        <span class="font-mono text-[10px] text-text-dim">
+        <span class="font-mono text-[11px] text-text-dim tabular-nums">
           {{ timeOf(record.checkInAt) }}
         </span>
       </li>
     </ul>
 
-    <p
-      v-if="records.length === 0"
-      class="py-8 text-center text-xs font-semibold text-text-dim"
+    <div
+      v-else
+      class="px-5 py-10 text-center text-xs font-medium text-text-dim"
     >
-      Sin registros todavía
-    </p>
+      Sin registros todavía en esta sede.
+    </div>
   </div>
 </template>
