@@ -6,13 +6,12 @@ import {
   Boxes,
   Brain,
   CalendarCheck,
-  CalendarDays,
   CreditCard,
-  DoorClosed,
   Dumbbell,
   Gift,
   Handshake,
   LayoutDashboard,
+  LogIn,
   LogOut,
   MapPin,
   Medal,
@@ -23,6 +22,7 @@ import {
   ShoppingBag,
   Sun,
   Users,
+  Video,
   X,
 } from '@lucide/vue';
 import type { Component } from 'vue';
@@ -50,56 +50,129 @@ async function confirmLogout(): Promise<void> {
   await logout();
 }
 
-/// Cierre de sede desde el header — final del día: archiva los check-ins
-/// abiertos de la sede a dailyStats y resetea su aforo a 0. Cualquier
-/// rol puede cerrar; admin elige sede, staff opera la suya.
-const closeDayOpen = ref(false);
-const closingDay = ref(false);
-const closeDayError = ref<string | null>(null);
-const closeDayDone = ref<string | null>(null);
-const closeBranches = ref<Branch[]>([]);
-const closeBranchId = ref('');
-const { closeDay } = useCloseDay();
+/// Control personal de entrada y salida en el header para el usuario logueado.
+const myClockedIn = ref(false);
+const myClockAt = ref<number | null>(null);
+const myHasPin = ref(false);
+const myClockBusy = ref(false);
+const myClockToast = ref<string | null>(null);
 
-const isAdmin = computed(() => session.value?.role === 'ADMIN');
-const closeBranchItems = computed(() =>
-  closeBranches.value.map((b) => ({ label: b.name, value: b.id })),
-);
+const clockModalOpen = ref(false);
+const clockPin = ref('');
+const clockNotes = ref('');
+const clockError = ref<string | null>(null);
+const clockCoords = ref<{ lat: number; lng: number } | null>(null);
+const clockGeoState = ref<'checking' | 'ready' | 'unavailable'>('checking');
 
-async function openCloseDay(): Promise<void> {
-  closeDayError.value = null;
-  closeBranchId.value = session.value?.branchId ?? '';
-  if (isAdmin.value && closeBranches.value.length === 0) {
-    try {
-      closeBranches.value = await $api<Branch[]>('/api/branches');
-    } catch {
-      closeBranches.value = [];
-    }
-    closeBranchId.value =
-      closeBranchId.value || closeBranches.value[0]?.id || '';
-  }
-  closeDayOpen.value = true;
-}
-
-async function confirmCloseDay(): Promise<void> {
-  if (!closeBranchId.value || closingDay.value) return;
-  closingDay.value = true;
-  closeDayError.value = null;
+async function loadMyClockStatus(): Promise<void> {
+  if (!session.value?.email || session.value.role === 'ADMIN') return;
   try {
-    const swept = await closeDay(closeBranchId.value);
-    closeDayOpen.value = false;
-    closeDayDone.value =
-      swept === 0
-        ? 'Aforo en 0 — no había check-ins por archivar'
-        : `Sede cerrada — ${swept} check-in${swept === 1 ? '' : 's'} archivado${swept === 1 ? '' : 's'} y aforo en 0`;
-    setTimeout(() => (closeDayDone.value = null), 6000);
-  } catch (cause) {
-    closeDayError.value =
-      cause instanceof Error ? cause.message : 'No se pudo cerrar la sede';
-  } finally {
-    closingDay.value = false;
+    const res = await $api<{
+      clockedIn: boolean;
+      lastActionAt: number | null;
+      hasPin: boolean;
+    }>('/api/staff/my-status');
+    myClockedIn.value = res.clockedIn;
+    myClockAt.value = res.lastActionAt;
+    myHasPin.value = res.hasPin;
+  } catch {
+    // No bloquear el layout si falla
   }
 }
+
+function captureClockLocation(): void {
+  clockCoords.value = null;
+  if (!import.meta.client || !('geolocation' in navigator)) {
+    clockGeoState.value = 'unavailable';
+    return;
+  }
+  clockGeoState.value = 'checking';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      clockCoords.value = {
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+      };
+      clockGeoState.value = 'ready';
+    },
+    () => {
+      clockGeoState.value = 'unavailable';
+    },
+    { enableHighAccuracy: true, timeout: 4500, maximumAge: 60_000 },
+  );
+}
+
+function openClockModal(): void {
+  clockPin.value = '';
+  clockNotes.value = '';
+  clockError.value = null;
+  clockModalOpen.value = true;
+  captureClockLocation();
+}
+
+async function submitMyClock(): Promise<void> {
+  if (!session.value?.email || myClockBusy.value) return;
+  if (!/^\d{4,6}$/.test(clockPin.value.trim())) {
+    clockError.value = 'Ingresa un PIN numérico de 4 a 6 dígitos.';
+    return;
+  }
+  myClockBusy.value = true;
+  clockError.value = null;
+  const nextAction = myClockedIn.value ? 'out' : 'in';
+  const roleLabel =
+    session.value.role === 'ADMIN'
+      ? 'Administrador'
+      : session.value.role === 'MANAGER'
+        ? 'Gerente'
+        : 'Recepción';
+  try {
+    const res = await $api<{
+      action: 'in' | 'out';
+      geoStatus: 'in_branch' | 'out_of_range' | 'no_gps';
+      durationMinutes: number | null;
+    }>('/api/staff/clock', {
+      method: 'POST',
+      body: {
+        personName: session.value.name || session.value.email,
+        roleLabel,
+        kind: 'staff',
+        action: nextAction,
+        branchId: session.value.branchId ?? 'metepec',
+        pin: clockPin.value.trim(),
+        notes: clockNotes.value.trim(),
+        lat: clockCoords.value?.lat ?? null,
+        lng: clockCoords.value?.lng ?? null,
+      },
+    });
+    myClockedIn.value = res.action === 'in';
+    myHasPin.value = true;
+    myClockAt.value = Date.now();
+    clockModalOpen.value = false;
+    myClockToast.value =
+      res.action === 'in'
+        ? 'Entrada registrada con PIN y sello de servidor'
+        : `Salida registrada${res.durationMinutes ? ` · ${res.durationMinutes} min en turno` : ''}`;
+    setTimeout(() => (myClockToast.value = null), 5000);
+  } catch (e: unknown) {
+    const msg =
+      (e as { data?: { message?: string }; message?: string })?.data?.message ??
+      (e instanceof Error ? e.message : 'No se pudo registrar la checada');
+    clockError.value = msg;
+  } finally {
+    myClockBusy.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadMyClockStatus();
+});
+
+watch(
+  () => session.value?.email,
+  () => {
+    void loadMyClockStatus();
+  },
+);
 
 type NavItem = {
   to: string;
@@ -130,15 +203,9 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
     label: 'Operación',
     items: [
       {
-        to: '/sedes',
-        label: 'Sedes',
-        icon: MapPin,
-        roles: ['ADMIN', 'MANAGER'],
-      },
-      {
         to: '/canchas',
         label: 'Canchas',
-        icon: CalendarDays,
+        icon: MapPin,
         roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
       {
@@ -149,9 +216,15 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
       },
       {
         to: '/instructores',
-        label: 'Instructores',
+        label: 'Staff',
         icon: Medal,
         roles: ['ADMIN', 'MANAGER'],
+      },
+      {
+        to: '/camaras',
+        label: 'Cámaras',
+        icon: Video,
+        roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'],
       },
     ],
   },
@@ -258,10 +331,6 @@ const visibleGroups = computed(() =>
         if (item.to === '/recepcion' && !runtimeConfig.public.features?.checkinQr) {
           return false;
         }
-        // FASE B — multi-sede: oculto hasta activar FEATURE_MULTI_BRANCH
-        if (item.to === '/sedes' && !runtimeConfig.public.features?.multiBranch) {
-          return false;
-        }
         return item.roles.includes(session.value?.role ?? 'RECEPTIONIST');
       }),
     }))
@@ -270,12 +339,21 @@ const visibleGroups = computed(() =>
 
 const navItems = navGroups.flatMap((group) => group.items);
 
+function isNavActive(to: string): boolean {
+  if (to === '/') return route.path === '/';
+  if (to === '/canchas') {
+    return (
+      route.path === '/canchas' ||
+      route.path.startsWith('/canchas/') ||
+      route.path === '/sedes' ||
+      route.path.startsWith('/sedes/')
+    );
+  }
+  return route.path === to || route.path.startsWith(`${to}/`);
+}
+
 const pageTitle = computed(() => {
-  const item = navItems.find(
-    (item) =>
-      route.path === item.to ||
-      (item.to !== '/' && route.path.startsWith(`${item.to}/`)),
-  );
+  const item = navItems.find((item) => isNavActive(item.to));
   return item?.label ?? 'KLAY HUB';
 });
 
@@ -302,13 +380,13 @@ onMounted(() => {
           </p>
           <div class="space-y-1">
             <NuxtLink v-for="item in group.items" :key="item.to" :to="item.to"
-              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition" :class="route.path === item.to
-                  ? 'text-text-primary font-bold'
-                  : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary'
+              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition" :class="isNavActive(item.to)
+                ? 'text-text-primary font-bold'
+                : 'text-text-muted hover:bg-surface-elevated hover:text-text-primary'
                 ">
-              <span class="h-4 w-1 rounded-full" :class="route.path === item.to
-                  ? 'logo-gradient-bg'
-                  : 'bg-transparent'
+              <span class="h-4 w-1 rounded-full" :class="isNavActive(item.to)
+                ? 'logo-gradient-bg'
+                : 'bg-transparent'
                 " />
               <component :is="item.icon" class="h-4 w-4" />
               {{ item.label }}
@@ -358,20 +436,31 @@ onMounted(() => {
             }}{{ session?.branchName ? ` · ${session.branchName}` : '' }}
           </span>
           <button type="button"
-            class="flex items-center justify-center rounded-xl border border-stroke bg-surface-elevated/60 p-2 text-text-muted transition hover:text-text-primary"
+            class="flex cursor-pointer items-center justify-center rounded-xl border border-stroke bg-surface-elevated/60 p-2 text-text-muted transition hover:text-text-primary"
             :title="isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
             :aria-label="isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'" @click="toggleTheme">
-            <Sun v-if="isDark" class="h-4 w-4" />
-            <Moon v-else class="h-4 w-4" />
+            <ClientOnly>
+              <Sun v-if="isDark" class="h-4 w-4" />
+              <Moon v-else class="h-4 w-4" />
+              <template #fallback>
+                <Moon class="h-4 w-4" />
+              </template>
+            </ClientOnly>
           </button>
-          <button
-            class="flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-400/10 px-3.5 py-2 text-[10px] font-black uppercase tracking-widest text-red-400 transition hover:bg-red-400/20"
-            :title="isAdmin
-                ? 'Cierre de día — eliges qué sede cerrar'
-                : `Cierre de día de ${session?.branchName ?? 'tu sede'} — archiva check-ins y resetea el aforo`
-              " @click="openCloseDay">
-            <DoorClosed class="h-4 w-4" />
-            <span class="hidden sm:inline">Cerrar sede</span>
+          <button v-if="session && session.role !== 'ADMIN'" type="button" :disabled="myClockBusy"
+            class="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[10px] font-black uppercase tracking-widest transition disabled:opacity-50"
+            :class="myClockedIn
+                ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20'
+                : 'border-accent/40 bg-accent/10 text-accent hover:bg-accent/20'
+              " :title="myClockedIn
+                ? 'Registrar mi salida de turno'
+                : 'Registrar mi entrada de turno'
+              " @click="openClockModal">
+            <LogOut v-if="myClockedIn" class="h-3.5 w-3.5" />
+            <LogIn v-else class="h-3.5 w-3.5" />
+            <span class="hidden sm:inline">
+              {{ myClockedIn ? 'Checar salida' : 'Checar entrada' }}
+            </span>
           </button>
           <!-- Avisos y avatar ocultos por ahora — sin uso real todavía.
           <button
@@ -408,39 +497,92 @@ onMounted(() => {
       </template>
     </UModal>
 
-    <UModal v-model:open="closeDayOpen" title="Cerrar sede"
-      description="Se archivan los check-ins abiertos en las estadísticas del día y el aforo queda en 0.">
-      <template #body>
-        <template v-if="isAdmin">
-          <p class="mb-3 text-[11px] font-semibold text-text-muted">
-            Como admin global no tienes sede fija — elige cuál cerrar. El
-            gerente o recepcionista de cada sede también puede hacerlo desde
-            su propio botón.
+    <UModal v-model:open="clockModalOpen">
+      <template #content>
+        <form class="space-y-4 bg-surface p-6" @submit.prevent="submitMyClock">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="spectra-kpi-label">Control de asistencia</p>
+              <h3 class="mt-0.5 text-base font-bold text-text-primary">
+                {{ myClockedIn ? 'Registrar salida de turno' : 'Registrar entrada de turno' }}
+              </h3>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase" :class="clockGeoState === 'ready'
+                ? 'bg-emerald-500/15 text-emerald-500'
+                : 'bg-surface-elevated text-text-dim'
+              ">
+              {{
+                clockGeoState === 'ready'
+                  ? 'Ubicación verificada'
+                  : clockGeoState === 'checking'
+                    ? 'Ubicando…'
+                    : 'Sin GPS (se registra IP)'
+              }}
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-stroke bg-base/60 p-3 text-xs">
+            <p class="font-bold text-text-primary">
+              {{ session?.name || session?.email }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-text-dim">
+              {{ session?.branchName || 'Punto 30 · Metepec' }} · Hora sellada por servidor
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-text-muted">
+              PIN personal de checada (4 a 6 dígitos)
+            </label>
+            <input v-model="clockPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"
+              placeholder="••••"
+              class="mt-1 w-full rounded-xl border border-stroke bg-base px-3.5 py-2.5 font-mono text-base tracking-[0.4em] text-text-primary outline-none focus:border-accent" />
+            <p class="mt-1 text-[11px] text-text-dim">
+              {{
+                myHasPin
+                  ? 'Ingresa tu PIN personal para firmar este registro.'
+                  : 'Primera checada: este PIN quedará guardado como tu firma personal.'
+              }}
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-text-muted">
+              Nota u observación (opcional)
+            </label>
+            <input v-model="clockNotes" type="text" placeholder="Ej. Inicio turno matutino / Cierre de caja"
+              class="mt-1 w-full rounded-xl border border-stroke bg-base px-3 py-2 text-xs text-text-primary outline-none focus:border-accent" />
+          </div>
+
+          <p v-if="clockError"
+            class="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-500">
+            {{ clockError }}
           </p>
-          <label class="block">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-text-dim">Sede a cerrar</span>
-            <USelectMenu v-model="closeBranchId" :items="closeBranchItems" value-key="value" class="mt-1 w-full" />
-          </label>
-        </template>
-        <p v-else class="text-sm font-bold text-text-primary">
-          {{ session?.branchName ?? 'Tu sede' }}
-        </p>
-      </template>
-      <template #footer>
-        <p v-if="closeDayError" class="w-full text-left text-[11px] font-bold text-red-400">
-          {{ closeDayError }}
-        </p>
-        <div class="flex w-full justify-end gap-2">
-          <UButton label="Cancelar" color="neutral" variant="outline" @click="closeDayOpen = false" />
-          <UButton label="Cerrar sede" icon="i-lucide-door-closed" color="primary" :loading="closingDay"
-            :disabled="!closeBranchId" @click="confirmCloseDay" />
-        </div>
+
+          <div class="flex justify-end gap-2 border-t border-stroke pt-4">
+            <button type="button"
+              class="cursor-pointer rounded-xl border border-stroke bg-surface-elevated px-4 py-2 text-xs font-bold text-text-primary"
+              @click="clockModalOpen = false">
+              Cancelar
+            </button>
+            <button type="submit" :disabled="myClockBusy"
+              class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-50">
+              {{
+                myClockBusy
+                  ? 'Validando…'
+                  : myClockedIn
+                    ? 'Confirmar salida'
+                    : 'Confirmar entrada'
+              }}
+            </button>
+          </div>
+        </form>
       </template>
     </UModal>
 
-    <div v-if="closeDayDone"
-      class="fixed bottom-5 right-5 z-50 rounded-xl border border-emerald-400/30 bg-surface px-4 py-3 text-xs font-bold text-emerald-400 shadow-2xl">
-      {{ closeDayDone }}
+    <div v-if="myClockToast"
+      class="fixed bottom-5 right-5 z-50 rounded-xl border border-emerald-400/30 bg-surface px-4 py-3 text-xs font-bold text-emerald-400">
+      {{ myClockToast }}
     </div>
 
     <!-- Toast de nuevo mensaje de soporte — click lleva a /soporte -->

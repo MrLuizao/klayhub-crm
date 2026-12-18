@@ -262,11 +262,7 @@ const branchesGridClass = computed(() =>
   <div class="space-y-6">
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <template v-if="pending && branches.length === 0">
-        <div
-          v-for="i in 4"
-          :key="i"
-          class="animate-pulse rounded-2xl border border-stroke bg-surface p-5"
-        >
+        <div v-for="i in 4" :key="i" class="animate-pulse rounded-2xl border border-stroke bg-surface p-5">
           <div class="flex items-start justify-between">
             <div class="h-3 w-20 rounded bg-surface-elevated" />
             <div class="h-8 w-8 rounded-xl bg-surface-elevated" />
@@ -275,23 +271,12 @@ const branchesGridClass = computed(() =>
           <div class="mt-3 h-6 w-full rounded bg-surface-elevated" />
         </div>
       </template>
-      <StatCard
-        v-for="kpi in kpis"
-        v-else
-        :key="kpi.label"
-        :label="kpi.label"
-        :value="kpi.value"
-        :trend="kpi.trend"
-        :spark="kpi.spark"
-        :icon="kpi.icon"
-      />
+      <StatCard style="display: none;" v-for="kpi in kpis" v-else :key="kpi.label" :label="kpi.label" :value="kpi.value"
+        :trend="kpi.trend" :spark="kpi.spark" :icon="kpi.icon" />
     </section>
 
     <!-- Si hay 1 sola sucursal: Aforo (4 cols) + Ocupación e ingresos (8 cols) alineados -->
-    <section
-      v-if="branches.length <= 1"
-      class="grid grid-cols-1 gap-4 lg:grid-cols-12"
-    >
+    <section v-if="branches.length <= 1" class="grid grid-cols-1 gap-4 lg:grid-cols-12">
       <div class="flex flex-col lg:col-span-4">
         <div class="mb-3 flex items-center justify-between">
           <h2 class="spectra-kpi-label">
@@ -303,10 +288,8 @@ const branchesGridClass = computed(() =>
           </span>
         </div>
 
-        <div
-          v-if="pending && branches.length === 0"
-          class="flex-1 animate-pulse rounded-2xl border border-stroke bg-surface p-5"
-        >
+        <div v-if="pending && branches.length === 0"
+          class="flex-1 animate-pulse rounded-2xl border border-stroke bg-surface p-5">
           <div class="flex items-start justify-between">
             <div class="space-y-2">
               <div class="h-4 w-24 rounded bg-surface-elevated" />
@@ -317,17 +300,11 @@ const branchesGridClass = computed(() =>
           <div class="mt-4 h-7 w-16 rounded bg-surface-elevated" />
           <div class="mt-2 h-2 rounded-full bg-surface-elevated" />
         </div>
-        <BranchCard
-          v-else-if="branches[0]"
-          :branch="branches[0]"
-          :traffic="branchTraffic[branches[0].id]"
-          :can-adjust="canAdjust(branches[0].id)"
-          :busy="adjusting.includes(branches[0].id)"
-          :closing="closing.includes(branches[0].id)"
-          class="flex-1"
+        <BranchCard v-else-if="branches[0]" :branch="branches[0]" :traffic="branchTraffic[branches[0].id]"
+          :can-adjust="canAdjust(branches[0].id)" :busy="adjusting.includes(branches[0].id)"
+          :closing="closing.includes(branches[0].id)" class="flex-1"
           @adjust="(delta: number) => adjust(branches[0]!.id, delta)"
-          @set="(value: number) => setCapacity(branches[0]!.id, value)"
-        />
+          @set="(value: number) => setCapacity(branches[0]!.id, value)" />
       </div>
 
       <!-- Gráfica principal de ocupación por hora -->
@@ -354,31 +331,24 @@ const branchesGridClass = computed(() =>
           </div>
 
           <div class="mt-5 flex h-40 items-end gap-1.5 border-b border-stroke pb-2">
-            <div
-              v-if="traffic.length === 0"
-              class="flex h-full w-full items-center justify-center text-xs text-text-dim"
-            >
+            <div v-if="traffic.length === 0"
+              class="flex h-full w-full items-center justify-center text-xs text-text-dim">
               Sin registros de tráfico por hora todavía
             </div>
-            <div
-              v-for="point in traffic"
-              v-else
-              :key="point.hour"
-              class="group flex flex-1 flex-col items-center justify-end gap-1.5"
-            >
-              <span class="text-[10px] font-bold text-text-dim opacity-0 transition group-hover:opacity-100 tabular-nums">
+            <div v-for="point in traffic" v-else :key="point.hour"
+              class="group flex flex-1 flex-col items-center justify-end gap-1.5">
+              <span
+                class="text-[10px] font-bold text-text-dim opacity-0 transition group-hover:opacity-100 tabular-nums">
                 {{ point.value }}
               </span>
-              <div
-                class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent"
-                :style="{
-                  height: `${Math.max(8, Math.round((point.value / trafficMax) * 110))}px`,
-                }"
-              />
+              <div class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent" :style="{
+                height: `${Math.max(8, Math.round((point.value / trafficMax) * 110))}px`,
+              }" />
             </div>
           </div>
 
-          <div v-if="traffic.length > 0" class="mt-1.5 flex justify-between text-[10px] font-semibold text-text-dim tabular-nums">
+          <div v-if="traffic.length > 0"
+            class="mt-1.5 flex justify-between text-[10px] font-semibold text-text-dim tabular-nums">
             <span>{{ traffic[0]?.hour }}</span>
             <span>{{ traffic[Math.floor(traffic.length / 2)]?.hour }}</span>
             <span>{{ traffic[traffic.length - 1]?.hour }}</span>
@@ -428,17 +398,10 @@ const branchesGridClass = computed(() =>
         </div>
 
         <div class="grid gap-4" :class="branchesGridClass">
-          <BranchCard
-            v-for="branch in branches"
-            :key="branch.id"
-            :branch="branch"
-            :traffic="branchTraffic[branch.id]"
-            :can-adjust="canAdjust(branch.id)"
-            :busy="adjusting.includes(branch.id)"
-            :closing="closing.includes(branch.id)"
-            @adjust="(delta: number) => adjust(branch.id, delta)"
-            @set="(value: number) => setCapacity(branch.id, value)"
-          />
+          <BranchCard v-for="branch in branches" :key="branch.id" :branch="branch" :traffic="branchTraffic[branch.id]"
+            :can-adjust="canAdjust(branch.id)" :busy="adjusting.includes(branch.id)"
+            :closing="closing.includes(branch.id)" @adjust="(delta: number) => adjust(branch.id, delta)"
+            @set="(value: number) => setCapacity(branch.id, value)" />
         </div>
       </section>
 
@@ -461,17 +424,11 @@ const branchesGridClass = computed(() =>
           </span>
         </div>
         <div class="mt-5 flex h-36 items-end gap-1.5 border-b border-stroke pb-2">
-          <div
-            v-for="point in traffic"
-            :key="point.hour"
-            class="group flex flex-1 flex-col items-center justify-end gap-1.5"
-          >
-            <div
-              class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent"
-              :style="{
-                height: `${Math.max(8, Math.round((point.value / trafficMax) * 100))}px`,
-              }"
-            />
+          <div v-for="point in traffic" :key="point.hour"
+            class="group flex flex-1 flex-col items-center justify-end gap-1.5">
+            <div class="w-full max-w-[26px] rounded-t-md bg-accent/80 transition-all group-hover:bg-accent" :style="{
+              height: `${Math.max(8, Math.round((point.value / trafficMax) * 100))}px`,
+            }" />
           </div>
         </div>
       </section>
@@ -499,12 +456,9 @@ const branchesGridClass = computed(() =>
                 </span>
               </div>
               <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                <div
-                  class="h-full rounded-full bg-accent"
-                  :style="{
-                    width: `${Math.min(100, confirmedBookingsToday.length * 12)}%`,
-                  }"
-                />
+                <div class="h-full rounded-full bg-accent" :style="{
+                  width: `${Math.min(100, confirmedBookingsToday.length * 12)}%`,
+                }" />
               </div>
             </div>
 
@@ -519,12 +473,9 @@ const branchesGridClass = computed(() =>
                 </span>
               </div>
               <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                <div
-                  class="h-full rounded-full bg-emerald-500"
-                  :style="{
-                    width: `${Math.min(100, membersToday * 8)}%`,
-                  }"
-                />
+                <div class="h-full rounded-full bg-emerald-500" :style="{
+                  width: `${Math.min(100, membersToday * 8)}%`,
+                }" />
               </div>
             </div>
 
@@ -539,28 +490,21 @@ const branchesGridClass = computed(() =>
                 </span>
               </div>
               <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                <div
-                  class="h-full rounded-full bg-amber-500"
-                  :style="{
-                    width: `${Math.min(100, todaySales.length * 10)}%`,
-                  }"
-                />
+                <div class="h-full rounded-full bg-amber-500" :style="{
+                  width: `${Math.min(100, todaySales.length * 10)}%`,
+                }" />
               </div>
             </div>
           </div>
         </div>
 
         <div class="mt-5 grid grid-cols-2 gap-2 border-t border-stroke pt-4">
-          <NuxtLink
-            to="/reservaciones"
-            class="flex cursor-pointer items-center justify-center rounded-xl border border-stroke bg-surface-elevated px-3 py-2 text-xs font-bold text-text-primary transition hover:border-accent"
-          >
+          <NuxtLink to="/reservaciones"
+            class="flex cursor-pointer items-center justify-center rounded-xl border border-stroke bg-surface-elevated px-3 py-2 text-xs font-bold text-text-primary transition hover:border-accent">
             Ver reservas
           </NuxtLink>
-          <NuxtLink
-            to="/pos"
-            class="flex cursor-pointer items-center justify-center rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white transition hover:opacity-90"
-          >
+          <NuxtLink to="/pos"
+            class="flex cursor-pointer items-center justify-center rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white transition hover:opacity-90">
             Abrir POS
           </NuxtLink>
         </div>
@@ -575,26 +519,18 @@ const branchesGridClass = computed(() =>
               Últimos accesos registrados
             </p>
           </div>
-          <NuxtLink
-            to="/recepcion"
-            class="cursor-pointer text-xs font-bold text-accent transition hover:underline"
-          >
+          <NuxtLink to="/recepcion" class="cursor-pointer text-xs font-bold text-accent transition hover:underline">
             Ver bitácora
           </NuxtLink>
         </div>
 
-        <div
-          v-if="recentCheckIns.length === 0"
-          class="flex flex-1 items-center justify-center px-5 py-10 text-center text-xs text-text-dim"
-        >
+        <div v-if="recentCheckIns.length === 0"
+          class="flex flex-1 items-center justify-center px-5 py-10 text-center text-xs text-text-dim">
           Aún no hay accesos registrados hoy.
         </div>
         <div v-else class="divide-y divide-stroke">
-          <div
-            v-for="item in recentCheckIns.slice(0, 6)"
-            :key="item.id"
-            class="flex items-center justify-between gap-3 px-5 py-3 text-xs"
-          >
+          <div v-for="item in recentCheckIns.slice(0, 6)" :key="item.id"
+            class="flex items-center justify-between gap-3 px-5 py-3 text-xs">
             <div class="min-w-0">
               <p class="truncate font-bold text-text-primary">
                 {{ item.memberName || 'Cliente' }}
@@ -603,14 +539,10 @@ const branchesGridClass = computed(() =>
                 {{ branchName(item.branchId) }} · {{ formatTime(item.checkInAt) }}
               </p>
             </div>
-            <span
-              class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
-              :class="
-                item.granted
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : 'bg-red-500/15 text-red-500'
-              "
-            >
+            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase" :class="item.granted
+                ? 'bg-emerald-500/15 text-emerald-500'
+                : 'bg-red-500/15 text-red-500'
+              ">
               {{ item.granted ? 'Concedido' : 'Denegado' }}
             </span>
           </div>
@@ -630,17 +562,16 @@ const branchesGridClass = computed(() =>
               <h2 class="spectra-kpi-label">
                 Diagnóstico de Retención IA
               </h2>
-              <span class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">
+              <span
+                class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">
                 Modelo ML + Gemini
               </span>
             </div>
           </div>
         </div>
 
-        <NuxtLink
-          to="/retencion"
-          class="flex cursor-pointer items-center gap-1.5 rounded-full border border-stroke bg-surface px-4 py-1.5 text-[11px] font-bold text-text-muted transition hover:border-accent hover:text-text-primary"
-        >
+        <NuxtLink to="/retencion"
+          class="flex cursor-pointer items-center gap-1.5 rounded-full border border-stroke bg-surface px-4 py-1.5 text-[11px] font-bold text-text-muted transition hover:border-accent hover:text-text-primary">
           <span>Ir a IA Reportes</span>
           <ArrowRight class="h-3.5 w-3.5" />
         </NuxtLink>
@@ -649,7 +580,8 @@ const branchesGridClass = computed(() =>
       <!-- Tarjetas de Métricas IA -->
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <!-- Ingresos Salvados -->
-        <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 transition hover:border-emerald-500/50">
+        <div
+          class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 transition hover:border-emerald-500/50">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <div class="rounded-xl bg-emerald-500/15 p-2 text-emerald-400">
@@ -759,27 +691,25 @@ const branchesGridClass = computed(() =>
         </div>
 
         <div class="divide-y divide-stroke">
-          <div
-            v-for="m in aiTopMembers"
-            :key="m.id"
-            class="flex flex-col gap-3 p-4 transition hover:bg-base/40 sm:flex-row sm:items-center sm:justify-between"
-          >
+          <div v-for="m in aiTopMembers" :key="m.id"
+            class="flex flex-col gap-3 p-4 transition hover:bg-base/40 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
-              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-xs font-black text-red-400">
+              <div
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-xs font-black text-red-400">
                 {{ (m.combined_risk * 100).toFixed(0) }}%
               </div>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <NuxtLink :to="`/clientes/${m.id}`" class="text-xs font-black text-text-primary transition hover:text-accent">
+                  <NuxtLink :to="`/clientes/${m.id}`"
+                    class="text-xs font-black text-text-primary transition hover:text-accent">
                     {{ m.name }}
                   </NuxtLink>
-                  <span class="rounded-full border border-stroke bg-base px-2 py-0.5 text-[9px] font-bold text-text-muted">
+                  <span
+                    class="rounded-full border border-stroke bg-base px-2 py-0.5 text-[9px] font-bold text-text-muted">
                     {{ branchName(m.branch_id) }}
                   </span>
-                  <span
-                    v-if="m.days_since_last_visit >= 7"
-                    class="rounded-full bg-red-500/10 px-2 py-0.5 text-[9px] font-bold text-red-400"
-                  >
+                  <span v-if="m.days_since_last_visit >= 7"
+                    class="rounded-full bg-red-500/10 px-2 py-0.5 text-[9px] font-bold text-red-400">
                     {{ m.days_since_last_visit }}d sin asistir
                   </span>
                 </div>
@@ -789,10 +719,8 @@ const branchesGridClass = computed(() =>
               </div>
             </div>
 
-            <NuxtLink
-              to="/retencion"
-              class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-[11px] font-black text-base transition hover:opacity-90"
-            >
+            <NuxtLink to="/retencion"
+              class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-[11px] font-black text-base transition hover:opacity-90">
               <Sparkles class="h-3.5 w-3.5" />
               <span>Ejecutar Jugada</span>
             </NuxtLink>

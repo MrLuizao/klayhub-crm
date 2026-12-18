@@ -15,7 +15,22 @@ const branches = ref<Branch[]>([]);
 const pending = ref(true);
 const generating = ref(false);
 
-type ReportType = 'payments' | 'checkins' | 'ads';
+type ReportType = 'payments' | 'checkins' | 'ads' | 'staff';
+
+interface StaffAttendanceReportRow {
+  id: string;
+  personId: string;
+  personName: string;
+  roleLabel: string;
+  kind: 'staff' | 'trainer';
+  action: 'in' | 'out';
+  branchId: string;
+  notes: string;
+  geoStatus?: 'in_branch' | 'out_of_range' | 'no_gps';
+  distanceMeters?: number | null;
+  durationMinutes?: number | null;
+  createdAt: number;
+}
 
 /// Gerente y admin ven los mismos reportes — el gerente siempre está
 /// limitado a su sede (reportBranches + selectedBranch fijo).
@@ -23,6 +38,7 @@ const reportTypes = computed(() => [
   { label: 'Pagos por rango de fechas', value: 'payments' as const },
   { label: 'Check-ins por rango de fechas', value: 'checkins' as const },
   { label: 'Publicidad de aliados', value: 'ads' as const },
+  { label: 'Asistencia de Staff (Entradas y Salidas)', value: 'staff' as const },
 ]);
 
 /// El gerente solo genera reportes de su propia sede.
@@ -41,6 +57,57 @@ const generated = ref(false);
 const paymentsReport = ref<PaymentsReport | null>(null);
 const checkInsReport = ref<CheckInsReport | null>(null);
 const adsReport = ref<AdsReportResponse | null>(null);
+const staffReport = ref<StaffAttendanceReportRow[] | null>(null);
+
+const staffDailyChart = computed(() => {
+  const rows = staffReport.value ?? [];
+  const map = new Map<string, { label: string; inCount: number; outCount: number }>();
+  for (const r of rows) {
+    const key = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Mexico_City',
+    }).format(new Date(r.createdAt));
+    const label = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'America/Mexico_City',
+      day: '2-digit',
+      month: 'short',
+    }).format(new Date(r.createdAt));
+    const cur = map.get(key) ?? { label, inCount: 0, outCount: 0 };
+    if (r.action === 'in') cur.inCount++;
+    else cur.outCount++;
+    map.set(key, cur);
+  }
+  return Array.from(map.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, v]) => v);
+});
+
+const staffDailyMax = computed(() =>
+  Math.max(
+    1,
+    ...staffDailyChart.value.map((d) => Math.max(d.inCount, d.outCount)),
+  ),
+);
+
+const staffByPerson = computed(() => {
+  const rows = staffReport.value ?? [];
+  const map = new Map<string, { name: string; role: string; count: number; minutes: number }>();
+  for (const r of rows) {
+    const cur = map.get(r.personName) ?? {
+      name: r.personName,
+      role: r.roleLabel,
+      count: 0,
+      minutes: 0,
+    };
+    cur.count++;
+    cur.minutes += r.durationMinutes ?? 0;
+    map.set(r.personName, cur);
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count);
+});
+
+const staffPersonMax = computed(() =>
+  Math.max(1, ...staffByPerson.value.map((p) => p.count)),
+);
 
 /// Las cards "Recaudado por plan" filtran la tabla de detalle de pagos —
 /// el filtro guarda el planId y la card muestra el nombre resuelto.
@@ -120,18 +187,34 @@ async function generate(): Promise<void> {
       );
       checkInsReport.value = null;
       adsReport.value = null;
+      staffReport.value = null;
     } else if (reportType.value === 'checkins') {
       checkInsReport.value = await $api<CheckInsReport>(
         `/api/reports/checkins?${qs}`,
       );
       paymentsReport.value = null;
       adsReport.value = null;
-    } else {
+      staffReport.value = null;
+    } else if (reportType.value === 'ads') {
       adsReport.value = await $api<AdsReportResponse>(
         `/api/reports/ads?${qs}`,
       );
       paymentsReport.value = null;
       checkInsReport.value = null;
+      staffReport.value = null;
+    } else {
+      const res = await $api<{ logs: StaffAttendanceReportRow[] }>(
+        '/api/staff/attendance',
+      );
+      staffReport.value = (res.logs ?? []).filter((l) => {
+        const inRange = (!from || l.createdAt >= from) && (!to || l.createdAt <= to);
+        const inBranch =
+          selectedBranch.value === 'todas' || l.branchId === selectedBranch.value;
+        return inRange && inBranch;
+      });
+      paymentsReport.value = null;
+      checkInsReport.value = null;
+      adsReport.value = null;
     }
     generated.value = true;
   } finally {
@@ -217,6 +300,24 @@ function exportCsv(): void {
         ad.impressions > 0
           ? ((ad.taps / ad.impressions) * 100).toFixed(1)
           : '0',
+      ]),
+    ];
+  } else if (reportType.value === 'staff' && staffReport.value) {
+    filename = 'reporte-asistencia-staff.csv';
+    rows = [
+      ['Personal', 'Puesto', 'Sede', 'Movimiento', 'Validación', 'Duración (min)', 'Fecha'],
+      ...staffReport.value.map((r) => [
+        r.personName,
+        r.roleLabel,
+        branchName(r.branchId),
+        r.action === 'in' ? 'Entrada' : 'Salida',
+        r.geoStatus === 'in_branch'
+          ? 'En sede'
+          : r.geoStatus === 'out_of_range'
+            ? `Fuera (${r.distanceMeters ?? '?'}m)`
+            : 'PIN + IP',
+        r.durationMinutes ? String(r.durationMinutes) : '',
+        new Date(r.createdAt).toISOString(),
       ]),
     ];
   } else {
@@ -786,6 +887,203 @@ function exportCsv(): void {
           Este reporte es el que el comercial le muestra al anunciante para
           justificar el costo del espacio publicitario.
         </p>
+      </section>
+    </template>
+
+    <template v-else-if="generated && staffReport">
+      <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="spectra-card p-5">
+          <p class="spectra-kpi-label">Total checadas</p>
+          <p class="spectra-kpi-value mt-2 text-2xl">{{ staffReport.length }}</p>
+        </div>
+        <div class="spectra-card p-5">
+          <p class="spectra-kpi-label">Entradas registradas</p>
+          <p class="spectra-kpi-value mt-2 text-2xl text-emerald-500">
+            {{ staffReport.filter((r) => r.action === 'in').length }}
+          </p>
+        </div>
+        <div class="spectra-card p-5">
+          <p class="spectra-kpi-label">Salidas registradas</p>
+          <p class="spectra-kpi-value mt-2 text-2xl text-amber-500">
+            {{ staffReport.filter((r) => r.action === 'out').length }}
+          </p>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <!-- Gráfica diaria Entradas vs Salidas -->
+        <div class="spectra-card p-5 lg:col-span-7">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="spectra-kpi-label">Tendencia del periodo</p>
+              <h3 class="mt-0.5 text-base font-bold text-text-primary">
+                Entradas y salidas por día
+              </h3>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-text-muted">
+              <span class="flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-emerald-500" />
+                Entradas
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-amber-500" />
+                Salidas
+              </span>
+            </div>
+          </div>
+
+          <div
+            v-if="staffDailyChart.length === 0"
+            class="mt-6 flex h-36 items-center justify-center text-xs text-text-dim"
+          >
+            Sin datos suficientes en este rango
+          </div>
+          <div v-else class="mt-5 flex h-40 items-end gap-3 border-b border-stroke pb-2">
+            <div
+              v-for="day in staffDailyChart"
+              :key="day.label"
+              class="flex flex-1 flex-col items-center justify-end gap-1.5"
+            >
+              <div class="flex items-end gap-1">
+                <div
+                  class="w-3 rounded-t-sm bg-emerald-500 transition-all"
+                  :style="{
+                    height: `${Math.max(6, Math.round((day.inCount / staffDailyMax) * 108))}px`,
+                  }"
+                  :title="`${day.label}: ${day.inCount} entradas`"
+                />
+                <div
+                  class="w-3 rounded-t-sm bg-amber-500 transition-all"
+                  :style="{
+                    height: `${Math.max(6, Math.round((day.outCount / staffDailyMax) * 108))}px`,
+                  }"
+                  :title="`${day.label}: ${day.outCount} salidas`"
+                />
+              </div>
+              <span class="text-[10px] font-semibold text-text-dim">
+                {{ day.label }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ranking de actividad por integrante -->
+        <div class="spectra-card p-5 lg:col-span-5">
+          <p class="spectra-kpi-label">Participación del equipo</p>
+          <h3 class="mt-0.5 text-base font-bold text-text-primary">
+            Checadas por integrante
+          </h3>
+
+          <div
+            v-if="staffByPerson.length === 0"
+            class="mt-6 flex h-36 items-center justify-center text-xs text-text-dim"
+          >
+            Sin registros en este rango
+          </div>
+          <div v-else class="mt-4 space-y-3">
+            <div v-for="p in staffByPerson.slice(0, 5)" :key="p.name">
+              <div class="flex items-center justify-between text-xs">
+                <span class="truncate font-bold text-text-primary">
+                  {{ p.name }}
+                  <span class="ml-1 font-normal text-text-dim">· {{ p.role }}</span>
+                </span>
+                <span class="shrink-0 font-bold text-text-primary tabular-nums">
+                  {{ p.count }}
+                  <span v-if="p.minutes > 0" class="text-[10px] font-medium text-text-dim">
+                    ({{ Math.floor(p.minutes / 60) }}h {{ p.minutes % 60 }}m)
+                  </span>
+                </span>
+              </div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                <div
+                  class="h-full rounded-full bg-accent"
+                  :style="{ width: `${Math.round((p.count / staffPersonMax) * 100)}%` }"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="spectra-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-stroke bg-surface-elevated/60 text-[10px] font-bold uppercase tracking-wider text-text-dim">
+              <tr>
+                <th class="px-5 py-3">Personal</th>
+                <th class="px-5 py-3">Puesto</th>
+                <th class="px-5 py-3">Sede</th>
+                <th class="px-5 py-3">Movimiento</th>
+                <th class="px-5 py-3">Validación</th>
+                <th class="px-5 py-3">Duración</th>
+                <th class="px-5 py-3 text-right">Fecha y hora</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stroke">
+              <tr v-for="row in staffReport" :key="row.id" class="hover:bg-base/40">
+                <td class="px-5 py-3 font-bold text-text-primary">{{ row.personName }}</td>
+                <td class="px-5 py-3 text-text-muted">{{ row.roleLabel }}</td>
+                <td class="px-5 py-3 text-text-muted">{{ branchName(row.branchId) }}</td>
+                <td class="px-5 py-3">
+                  <span
+                    class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      row.action === 'in'
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : 'bg-amber-500/15 text-amber-500'
+                    "
+                  >
+                    {{ row.action === 'in' ? 'Entrada' : 'Salida' }}
+                  </span>
+                </td>
+                <td class="px-5 py-3">
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    :class="
+                      row.geoStatus === 'in_branch'
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : row.geoStatus === 'out_of_range'
+                          ? 'bg-red-500/15 text-red-500'
+                          : 'bg-surface-elevated text-text-dim'
+                    "
+                  >
+                    {{
+                      row.geoStatus === 'in_branch'
+                        ? 'En sede ✓'
+                        : row.geoStatus === 'out_of_range'
+                          ? `Fuera (${row.distanceMeters ?? '?'}m)`
+                          : 'PIN + IP'
+                    }}
+                  </span>
+                </td>
+                <td class="px-5 py-3 text-text-muted tabular-nums">
+                  {{
+                    row.durationMinutes
+                      ? `${Math.floor(row.durationMinutes / 60)}h ${row.durationMinutes % 60}m`
+                      : '—'
+                  }}
+                </td>
+                <td class="px-5 py-3 text-right font-mono text-[11px] text-text-dim">
+                  {{
+                    new Intl.DateTimeFormat('es-MX', {
+                      timeZone: 'America/Mexico_City',
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }).format(new Date(row.createdAt))
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p
+            v-if="staffReport.length === 0"
+            class="py-8 text-center text-xs font-semibold text-text-dim"
+          >
+            Sin checadas de personal en el rango seleccionado
+          </p>
+        </div>
       </section>
     </template>
 
